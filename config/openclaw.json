@@ -1,0 +1,224 @@
+// central-brain: OpenClaw khoá chặt cho MỘT người dùng, chỉ dùng LLM CỤC BỘ (Ollama trên tinphan-pc),
+// chỉ nói chuyện qua Telegram (Brain Bot) với đúng một user id.
+// Định dạng JSON5. Mọi bí mật lấy từ biến môi trường ${VAR}: systemd nạp từ central-brain/.env.
+// KHÔNG ghi token thẳng vào file này. Kiểm trước khi chạy: make check (openclaw config validate + deploy/hardening_check.py).
+{
+  // ------------------------------------------------------------ gateway: chỉ 127.0.0.1, có token, không UI, không HTTP API
+  gateway: {
+    mode: "local",
+    bind: "loopback",
+    port: 18789,
+    auth: { mode: "token", token: "${OPENCLAW_GATEWAY_TOKEN}", allowTailscale: false },
+    tailscale: { mode: "off" },
+    controlUi: { enabled: false, automaticallyFetchFavicons: false },
+    nodes: { pairing: { autoApproveLocal: false } },
+    http: { endpoints: { chatCompletions: { enabled: false }, responses: { enabled: false } } },
+  },
+
+  // ------------------------------------------------------------ không gọi về nhà: cập nhật, thống kê, danh mục model, mDNS
+  update: { checkOnStart: false, auto: { enabled: false } },
+  telemetry: { enabled: false },
+  discovery: { mdns: { mode: "off" } },
+
+  // ------------------------------------------------------------ model: CHỈ Ollama cục bộ, không fallback
+  models: {
+    catalogRefresh: { enabled: false },
+    providers: {
+      ollama: {
+        baseUrl: "http://127.0.0.1:11434", // API gốc của Ollama, KHÔNG thêm /v1 (làm hỏng gọi tool)
+        api: "ollama",
+        apiKey: "ollama-local",
+        timeoutSeconds: 300,
+        models: [
+          {
+            id: "qwen3:14b",
+            name: "qwen3:14b",
+            reasoning: false,
+            input: ["text"],
+            contextWindow: 32768,
+            maxTokens: 4096,
+            params: { keep_alive: "30m" },
+          },
+        ],
+      },
+    },
+  },
+
+  agents: {
+    defaults: {
+      workspace: "${CENTRAL_BRAIN_WORKSPACE}",
+      skipBootstrap: true, // file nhân cách do deploy/init-workspace.sh tạo, không để OpenClaw tự sinh
+      userTimezone: "Asia/Ho_Chi_Minh",
+      model: { primary: "ollama/qwen3:14b", fallbacks: [] },
+      utilityModel: "ollama/qwen3:14b", // tiêu đề phiên, tóm tắt: cũng cục bộ
+      modelPolicy: { allow: ["ollama/*"] },
+      promptCacheKeepWarm: false,
+      compaction: { memoryFlush: { enabled: false } }, // không tự ghi memory khi nén phiên
+      sandbox: { mode: "off" }, // không có exec/browser nên không cần sandbox docker
+    },
+  },
+
+  // Tìm memory bằng từ khoá (FTS), KHÔNG embeddings: mặc định là OpenAI (cloud)
+  memory: { search: { provider: "none" } },
+  plugins: { entries: { "memory-core": { config: { dreaming: { enabled: false } } } } },
+
+  session: { dmScope: "per-channel-peer" },
+
+  // ------------------------------------------------------------ Telegram: chỉ DM của chủ, không nhóm, không link preview
+  channels: {
+    telegram: {
+      enabled: true,
+      botToken: "${BRAIN_BOT_TOKEN}",
+      dmPolicy: "allowlist",
+      allowFrom: ["${OWNER_TELEGRAM_ID}"],
+      groupPolicy: "disabled",
+      linkPreview: false,
+      streaming: { mode: "off" },
+      configWrites: false, // không cho /config set|unset từ Telegram
+    },
+  },
+
+  // Lệnh chat: chỉ chủ; tắt /bash, /config, /mcp, /plugins, /debug và /restart|/update (systemd lo khởi động lại)
+  commands: {
+    ownerAllowFrom: ["telegram:${OWNER_TELEGRAM_ID}"],
+    bash: false,
+    config: false,
+    mcp: false,
+    plugins: false,
+    debug: false,
+    restart: false,
+  },
+
+  // ------------------------------------------------------------ tool: MCP (chỉ đọc) + đọc/ghi memory trong workspace
+  // Profile "messaging" = tool MCP + nhóm phiên/nhắn tin; thêm memory và đọc/ghi file (chỉ trong workspace, để ghi
+  // MEMORY.md khi chủ yêu cầu). Chặn mọi đường gửi ra ngoài, chạy lệnh, web, tác tử con.
+  tools: {
+    profile: "messaging",
+    alsoAllow: ["memory_search", "memory_get", "read", "write", "edit"],
+    deny: [
+      "group:runtime", // exec, process, code_execution
+      "group:web", // web_search, web_fetch, x_search
+      "group:ui", // browser, canvas, terminal, portal…
+      "group:automation", // cron/automations, gateway (tự cập nhật), plugins
+      "group:nodes",
+      "group:media", // sinh ảnh/nhạc/video, tts, pdf
+      "group:messaging", // message: gửi tới chat khác (trả lời chủ không cần tool này)
+      "apply_patch",
+      "sessions_spawn",
+      "sessions_send",
+      "sessions_create",
+      "subagents",
+      "conversations_send",
+      "conversations_turn",
+      "secrets",
+      "presence",
+      "personal_instructions",
+      "sessions", // chủ: đổi model/xoá/reset phiên — không cần qua chat
+      "session_project", // chuyển hội thoại vào project (checkout)
+      // Lớp 2 cho MCP (lớp 1: token chỉ đọc, server không đăng ký tool ghi). Tên tool MCP = <server>__<tool>; chặn
+      // theo động từ ghi (= WRITE_VERBS trong briefing/brain_briefing/mcpcall.py, `make hardening` đòi khớp), phòng khi
+      // token đầy đủ bị đặt nhầm vào .env. Không tool đọc nào hiện có trùng mẫu.
+      "*__propose_*", "*__propose", "*__confirm_*", "*__confirm", "*__discard_*", "*__discard", "*__commit_*", "*__commit",
+      "*__prepare_*", "*__prepare", "*__set_*", "*__set", "*__update_*", "*__update", "*__delete_*", "*__delete",
+      "*__remove_*", "*__remove", "*__create_*", "*__create", "*__add_*", "*__add", "*__ghi_*", "*__ghi",
+      "*__import_*", "*__import", "*__extract_*", "*__extract", "*__send_*", "*__send", "*__write_*", "*__write",
+      "*__upload_*", "*__upload", "*__cancel_*", "*__cancel", "*__approve_*", "*__approve", "*__reject_*", "*__reject",
+      "*__mark_*", "*__mark", "*__edit_*", "*__edit", "*__modify_*", "*__modify", "*__patch_*", "*__patch",
+      "*__save_*", "*__save", "*__record_*", "*__record", "*__rename_*", "*__rename", "*__transfer_*", "*__transfer",
+      "*__pay_*", "*__pay", "*__post_*", "*__post", "*__put_*", "*__put", "*__sync_*", "*__sync",
+      "*__close_*", "*__close", "*__archive_*", "*__archive", "*__move_*", "*__move", "*__merge_*", "*__merge",
+      "*__reset_*", "*__reset", "*__revoke_*", "*__revoke", "*__grant_*", "*__grant", "*__xoa_*", "*__xoa",
+      "*__sua_*", "*__sua", "*__them_*", "*__them", "*__tao_*", "*__tao", "*__luu_*", "*__luu",
+      "*__chuyen_*", "*__chuyen",
+    ],
+    codeMode: false, // "auto" mặc định: chế độ này đưa exec cho model
+    toolSearch: false, // ít tool: model nhỏ gọi trực tiếp tốt hơn qua lớp tìm tool
+    swarm: false,
+    links: { enabled: false }, // không tự tải link trong tin nhắn
+    media: { image: { enabled: false }, audio: { enabled: false }, video: { enabled: false } },
+    fs: { workspaceOnly: true },
+    exec: { mode: "deny", applyPatch: { enabled: false } },
+    elevated: { enabled: false },
+    sessions: { visibility: "agent" },
+    agentToAgent: { enabled: false },
+  },
+
+  // Bề mặt không dùng: trình duyệt, webhook vào, ghi âm cuộc họp
+  browser: { enabled: false },
+  hooks: { enabled: false },
+  transcripts: { enabled: false },
+
+  // Bản tin định kỳ do systemd timer + briefing/ (script cố định thứ tự tool) đảm nhận; cron của OpenClaw tắt hẳn.
+  cron: { enabled: false, triggers: { enabled: false } },
+
+  // ------------------------------------------------------------ skill: không skill đóng gói sẵn, không ClawHub
+  skills: {
+    allowBundled: [],
+    load: { extraDirs: ["${CENTRAL_BRAIN_DIR}/skills"], watch: false },
+    install: { allowUploadedArchives: false },
+  },
+
+  // ------------------------------------------------------------ MCP: token CHỈ ĐỌC ở tầng server + lọc tool ở tầng client
+  mcp: {
+    servers: {
+      "comm-radar": {
+        url: "http://127.0.0.1:8710/mcp",
+        transport: "streamable-http",
+        headers: { Authorization: "Bearer ${COMM_RADAR_MCP_TOKEN}" },
+        requestTimeoutMs: 20000,
+        toolFilter: { include: ["list_tasks", "get_pending_requests", "search_recent_discussions", "get_radar_health"] },
+      },
+      finwealth: {
+        url: "https://finwealth.vn/api/mcp/",
+        transport: "streamable-http",
+        headers: { Authorization: "Bearer ${FINWEALTH_MCP_TOKEN}" },
+        requestTimeoutMs: 30000,
+        toolFilter: {
+          include: [
+            "get_finwealth_briefs",
+            "get_market_evaluation",
+            "get_market_news",
+            "get_watchlist",
+            "get_portfolio_overview",
+            "get_portfolio_health",
+          ],
+        },
+      },
+      "private-finance": {
+        url: "${PRIVATE_FINANCE_MCP_URL}",
+        transport: "streamable-http",
+        headers: { Authorization: "Bearer ${PRIVATE_FINANCE_MCP_TOKEN}" },
+        requestTimeoutMs: 30000,
+        toolFilter: {
+          include: [
+            "list_scopes",
+            "get_financial_overview",
+            "get_upcoming",
+            "get_credit_cards",
+            "get_budgets",
+            "get_debts",
+            "get_goals",
+            "search_transactions",
+          ],
+        },
+      },
+      health: {
+        url: "${HEALTH_MCP_URL}",
+        transport: "streamable-http",
+        headers: { Authorization: "Bearer ${HEALTH_MCP_TOKEN}" },
+        requestTimeoutMs: 20000,
+        toolFilter: { include: ["list_family_members", "get_health_overview", "list_lab_tests", "get_lab_trend"] },
+      },
+      // THP (thp/thp_mcp, máy chủ sonic qua Tailscale): Trợ lý danh mục — việc cần xử lý, sự kiện, sở hữu ≥ 5%
+      thp: {
+        url: "${THP_MCP_URL}",
+        transport: "streamable-http",
+        headers: { Authorization: "Bearer ${THP_MCP_TOKEN}" },
+        requestTimeoutMs: 20000,
+        toolFilter: { include: ["get_portfolio_assistant", "get_ownership", "get_thp_status"] },
+      },
+    },
+  },
+
+  logging: { level: "info" },
+}

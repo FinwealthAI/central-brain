@@ -1,0 +1,10 @@
+[Unit]
+Description=central-brain: bản tin sáng 07:30
+
+[Timer]
+OnCalendar=*-*-* 07:30:00 Asia/Ho_Chi_Minh
+Persistent=true
+Unit=central-brain-briefing@morning.service
+
+[Install]
+WantedBy=timers.target

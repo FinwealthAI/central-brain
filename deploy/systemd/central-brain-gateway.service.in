@@ -1,0 +1,61 @@
+# OpenClaw gateway của central-brain. Sinh bởi deploy/install-units.sh — sửa file .in rồi chạy lại, không sửa tay.
+# Mạng ra bị giới hạn bởi central-brain-.service.d/10-egress.conf (deploy/egress.py).
+[Unit]
+Description=central-brain: OpenClaw gateway (Brain Bot, LLM cục bộ)
+Documentation=file://@DIR@/HARDENING.md
+After=network-online.target
+Wants=network-online.target
+OnFailure=central-brain-notify@%n.service
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=@USER@
+Group=@GROUP@
+WorkingDirectory=@DIR@/data/workspace
+EnvironmentFile=@DIR@/.env
+Environment=CENTRAL_BRAIN_DIR=@DIR@ CENTRAL_BRAIN_WORKSPACE=@DIR@/data/workspace
+Environment=OPENCLAW_CONFIG_PATH=@DIR@/config/openclaw.json OPENCLAW_STATE_DIR=@DIR@/data/state
+Environment=HOME=@DIR@/data/state/home XDG_CACHE_HOME=@DIR@/data/state/home/.cache NODE_ENV=production
+# không tự cập nhật, không thống kê, không mDNS, không cron chạy lệnh trên máy
+Environment=OPENCLAW_NO_AUTO_UPDATE=1 DO_NOT_TRACK=1 CLAWHUB_DISABLE_TELEMETRY=1 OPENCLAW_DISABLE_BONJOUR=1
+Environment=OPENCLAW_SKIP_CRON=1 OPENCLAW_DISABLE_CRON_HOST_EXECUTION=1
+ExecStart=@NODE@ @OPENCLAW@/openclaw.mjs gateway run
+Restart=on-failure
+RestartSec=15
+# /home ẩn hẳn (tmpfs rỗng), chỉ gắn lại đúng thứ gateway cần. KHÔNG thấy: .env, persona/, data/workspace.git,
+# data/guard, khoá SSH/age/gpg, dự án khác (comm-radar/.env…). Node/OpenClaw cài trong /home vẫn chạy được nhờ gắn lại.
+ProtectHome=tmpfs
+BindReadOnlyPaths=@DIR@/config @DIR@/skills @OPENCLAW@ @NODE_ROOT@
+BindPaths=@DIR@/data/state @DIR@/data/workspace
+ReadWritePaths=@DIR@/data/state @DIR@/data/workspace
+# đếm byte vào/ra: systemctl status central-brain-gateway → "IP: … in, … out"
+IPAccounting=yes
+# Node (V8 JIT) cần trang nhớ ghi+chạy: không bật MemoryDenyWriteExecute
+NoNewPrivileges=yes
+ProtectSystem=strict
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RemoveIPC=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

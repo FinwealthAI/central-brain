@@ -1,0 +1,10 @@
+[Unit]
+Description=central-brain: tổng kết tuần 20:00 Chủ nhật
+
+[Timer]
+OnCalendar=Sun *-*-* 20:00:00 Asia/Ho_Chi_Minh
+Persistent=true
+Unit=central-brain-briefing@weekly.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,11 @@
+# Dự phòng cho .path (sự kiện bị lỡ, thay đổi lúc máy tắt): chạy guard định kỳ.
+[Unit]
+Description=central-brain: guard định kỳ
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=15min
+Unit=central-brain-guard.service
+
+[Install]
+WantedBy=timers.target

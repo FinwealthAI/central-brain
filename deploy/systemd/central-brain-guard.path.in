@@ -1,0 +1,13 @@
+# Chạy guard NGAY khi workspace / persona đổi (inotify), không đợi timer.
+[Unit]
+Description=central-brain: theo dõi workspace agent
+
+[Path]
+PathModified=@DIR@/data/workspace
+PathModified=@DIR@/data/workspace/memory
+PathModified=@DIR@/data/workspace/skills
+PathModified=@DIR@/persona
+Unit=central-brain-guard.service
+
+[Install]
+WantedBy=multi-user.target

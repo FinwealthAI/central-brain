@@ -1,0 +1,135 @@
+# Nguồn của bản tin. Script gọi ĐÚNG các tool dưới đây theo thứ tự, không để LLM tự chọn tool
+# (model nhỏ chạy trên máy gọi tool kém). LLM chỉ tóm tắt kết quả. Nguồn nào lỗi được ghi rõ ở cuối bản tin.
+#
+# URL/token lấy từ biến môi trường (central-brain/.env). Server thiếu URL hoặc token thì được bỏ qua và ghi là "chưa cấu hình".
+# Token phải là token CHỈ ĐỌC: `brain-briefing check-tokens` kiểm việc này.
+
+[servers.comm-radar]
+url = "http://127.0.0.1:8710/mcp"
+token_env = "COMM_RADAR_MCP_TOKEN"
+
+[servers.finwealth]
+url = "https://finwealth.vn/api/mcp/"
+token_env = "FINWEALTH_MCP_TOKEN"
+
+[servers.private-finance]
+url_env = "PRIVATE_FINANCE_MCP_URL"
+token_env = "PRIVATE_FINANCE_MCP_TOKEN"
+
+[servers.health]
+url_env = "HEALTH_MCP_URL"
+token_env = "HEALTH_MCP_TOKEN"
+
+[servers.thp]
+url_env = "THP_MCP_URL"
+token_env = "THP_MCP_TOKEN"
+
+# ------------------------------------------------------------------ Bản tin sáng (07:30 hằng ngày)
+[[morning]]
+title = "Việc đến hạn trong 24 giờ"
+server = "comm-radar"
+tool = "list_tasks"
+args = { status = "active", due_within_hours = 24, limit = 20 }
+
+[[morning]]
+title = "Việc mới chờ xác nhận"
+server = "comm-radar"
+tool = "get_pending_requests"
+args = { limit = 10 }
+
+[[morning]]
+title = "Tình trạng radar"
+server = "comm-radar"
+tool = "get_radar_health"
+max_chars = 1500
+
+[[morning]]
+title = "Bản tin sáng Finwealth"
+server = "finwealth"
+tool = "get_finwealth_briefs"
+args = { kinds = ["morning_brief"], limit = 1 }
+
+[[morning]]
+title = "Đánh giá thị trường"
+server = "finwealth"
+tool = "get_market_evaluation"
+args = { trend_days = 5 }
+max_chars = 3000
+
+[[morning]]
+title = "Danh mục"
+server = "finwealth"
+tool = "get_portfolio_overview"
+
+[[morning]]
+title = "Trợ lý danh mục THP (việc cần xử lý, sự kiện 3 ngày tới)"
+server = "thp"
+tool = "get_portfolio_assistant"
+args = { days = 3 }
+max_chars = 3000
+
+[[morning]]
+title = "Khoản sắp đến hạn"
+server = "private-finance"
+tool = "get_upcoming"
+
+[[morning]]
+title = "Thẻ tín dụng"
+server = "private-finance"
+tool = "get_credit_cards"
+max_chars = 3000
+
+# ------------------------------------------------------------------ Tổng kết tuần (20:00 Chủ nhật)
+[[weekly]]
+title = "Việc còn mở"
+server = "comm-radar"
+tool = "list_tasks"
+args = { status = "active", limit = 50 }
+max_chars = 8000
+
+[[weekly]]
+title = "Việc đã xong"
+server = "comm-radar"
+tool = "list_tasks"
+args = { status = "done", limit = 30 }
+
+[[weekly]]
+title = "Sức khoẻ danh mục"
+server = "finwealth"
+tool = "get_portfolio_health"
+
+[[weekly]]
+title = "Thị trường trong tuần"
+server = "finwealth"
+tool = "get_market_evaluation"
+args = { trend_days = 5 }
+max_chars = 3000
+
+[[weekly]]
+title = "THP: sự kiện 7 ngày tới + sở hữu"
+server = "thp"
+tool = "get_portfolio_assistant"
+args = { days = 7 }
+max_chars = 4000
+
+[[weekly]]
+title = "Tổng quan tài chính"
+server = "private-finance"
+tool = "get_financial_overview"
+
+[[weekly]]
+title = "Ngân sách"
+server = "private-finance"
+tool = "get_budgets"
+
+[[weekly]]
+title = "Nợ"
+server = "private-finance"
+tool = "get_debts"
+max_chars = 3000
+
+[[weekly]]
+title = "Mục tiêu"
+server = "private-finance"
+tool = "get_goals"
+max_chars = 3000
