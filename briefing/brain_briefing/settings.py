@@ -49,6 +49,7 @@ class Settings:
     guard_dir: Path
     sources: Path
     ollama_url: str
+    llm_api: str
     model: str
     num_ctx: int
     max_input_chars: int
@@ -73,7 +74,8 @@ class Settings:
             persona_dir=path("CENTRAL_BRAIN_PERSONA", base / "persona"),
             guard_dir=path("CENTRAL_BRAIN_GUARD_DIR", data / "guard"),
             sources=path("BRIEFING_SOURCES", base / "briefing" / "sources.toml"),
-            ollama_url=env.get("BRIEFING_OLLAMA_URL", "").strip() or "http://127.0.0.1:11434",
+            ollama_url=env.get("BRIEFING_LLM_URL", "").strip() or env.get("BRIEFING_OLLAMA_URL", "").strip() or "http://127.0.0.1:11434",
+            llm_api=(env.get("BRIEFING_LLM_API", "").strip() or "ollama").lower(),
             model=env.get("BRIEFING_MODEL", "").strip() or "qwen3:14b",
             num_ctx=_int(env.get("BRIEFING_NUM_CTX"), 16384, 4096, 131072),
             max_input_chars=_int(env.get("BRIEFING_MAX_INPUT_CHARS"), 24000, 2000, 200000),

@@ -20,24 +20,24 @@
   telemetry: { enabled: false },
   discovery: { mdns: { mode: "off" } },
 
-  // ------------------------------------------------------------ model: CHỈ Ollama cục bộ, không fallback
+  // ------------------------------------------------------------ model: CHỈ LM Studio cục bộ, không fallback, tắt thinking
   models: {
     catalogRefresh: { enabled: false },
     providers: {
-      ollama: {
-        baseUrl: "http://127.0.0.1:11434", // API gốc của Ollama, KHÔNG thêm /v1 (làm hỏng gọi tool)
-        api: "ollama",
-        apiKey: "ollama-local",
+      lmstudio: {
+        baseUrl: "http://127.0.0.1:1234/v1",
+        api: "openai-completions",
+        apiKey: "lmstudio-local",
         timeoutSeconds: 300,
+        params: { preload: false },
         models: [
           {
-            id: "qwen3:14b",
-            name: "qwen3:14b",
+            id: "qwen/qwen3.6-35b-a3b",
+            name: "qwen/qwen3.6-35b-a3b",
             reasoning: false,
             input: ["text"],
-            contextWindow: 32768,
+            contextWindow: 65536,
             maxTokens: 4096,
-            params: { keep_alive: "30m" },
           },
         ],
       },
@@ -49,9 +49,10 @@
       workspace: "${CENTRAL_BRAIN_WORKSPACE}",
       skipBootstrap: true, // file nhân cách do deploy/init-workspace.sh tạo, không để OpenClaw tự sinh
       userTimezone: "Asia/Ho_Chi_Minh",
-      model: { primary: "ollama/qwen3:14b", fallbacks: [] },
-      utilityModel: "ollama/qwen3:14b", // tiêu đề phiên, tóm tắt: cũng cục bộ
-      modelPolicy: { allow: ["ollama/*"] },
+      model: { primary: "lmstudio/qwen/qwen3.6-35b-a3b", fallbacks: [] },
+      utilityModel: "lmstudio/qwen/qwen3.6-35b-a3b", // tiêu đề phiên, tóm tắt: cũng cục bộ
+      modelPolicy: { allow: ["lmstudio/*"] },
+      thinkingDefault: "off",
       promptCacheKeepWarm: false,
       compaction: { memoryFlush: { enabled: false } }, // không tự ghi memory khi nén phiên
       sandbox: { mode: "off" }, // không có exec/browser nên không cần sandbox docker

@@ -46,7 +46,7 @@ async def _briefing(settings: Settings, kind: str, *, dry_run: bool, no_llm: boo
         prompt = compose.build_prompt(kind, outcomes, now, settings.max_input_chars)
         try:
             text = await llm.summarize(settings.ollama_url, settings.model, compose.SYSTEM_PROMPTS[kind], prompt,
-                                       num_ctx=settings.num_ctx)
+                                       num_ctx=settings.num_ctx, api=settings.llm_api)
             body = compose.clean_llm(text)
         except llm.LLMError as exc:
             log(f"LLM: {exc}")

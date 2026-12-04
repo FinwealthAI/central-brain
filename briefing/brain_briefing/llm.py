@@ -1,4 +1,4 @@
-"""Tóm tắt bằng LLM CỤC BỘ (Ollama /api/chat). Từ chối mọi địa chỉ công khai: dữ liệu không rời máy/mạng riêng."""
+"""Tóm tắt bằng LLM CỤC BỘ (Ollama /api/chat hoặc LM Studio / OpenAI /v1/chat/completions). Từ chối mọi địa chỉ công khai."""
 
 from __future__ import annotations
 
@@ -44,28 +44,42 @@ def is_private_url(url: str) -> bool:
 
 
 async def summarize(base_url: str, model: str, system: str, user: str, *, timeout: float = 300.0,
-                    num_ctx: int = 16384) -> str:
+                    num_ctx: int = 16384, api: str = "ollama") -> str:
     base = base_url.rstrip("/")
     if not is_private_url(base):
         raise LLMError(f"LLM phải chạy trên máy/mạng riêng (localhost, LAN, Tailscale), không dùng: {base}")
-    body = {
-        "model": model,
-        "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-        "stream": False,
-        "think": False,
-        "options": {"temperature": 0.2, "num_ctx": num_ctx},
-    }
+    use_openai = api in ("openai", "lmstudio")
+    if use_openai:
+        endpoint = f"{base}/chat/completions" if base.endswith("/v1") else f"{base}/v1/chat/completions"
+        body = {
+            "model": model,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "stream": False,
+            "temperature": 0.2,
+            "reasoning_effort": "none",
+        }
+    else:
+        endpoint = f"{base}/api/chat"
+        body = {
+            "model": model,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "stream": False,
+            "think": False,
+            "options": {"temperature": 0.2, "num_ctx": num_ctx},
+        }
     try:
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=False, trust_env=False) as client:
-            resp = await client.post(f"{base}/api/chat", json=body)
+            resp = await client.post(endpoint, json=body)
     except httpx.HTTPError as exc:
         raise LLMError(f"không gọi được LLM tại {base}: {type(exc).__name__}") from exc
     if resp.status_code != 200:
         raise LLMError(f"LLM trả HTTP {resp.status_code}: {resp.text[:200]}")
     try:
-        content = resp.json()["message"]["content"]
-    except (ValueError, KeyError, TypeError) as exc:
-        raise LLMError("LLM trả dữ liệu không đúng dạng /api/chat") from exc
+        data = resp.json()
+        content = data["choices"][0]["message"]["content"] if use_openai else data["message"]["content"]
+    except (ValueError, KeyError, IndexError, TypeError) as exc:
+        expected = "/v1/chat/completions" if use_openai else "/api/chat"
+        raise LLMError(f"LLM trả dữ liệu không đúng dạng {expected}") from exc
     text = THINK.sub("", content or "").strip()
     if not text:
         raise LLMError("LLM trả về rỗng")

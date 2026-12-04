@@ -16,7 +16,9 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ "$(id -u)" = 0 ] || die "chạy bằng sudo"
-[ -n "$user" ] && [ "$user" != root ] || die "cần --user <tài khoản chạy dịch vụ> (không chạy bằng root)"
+if [ -z "$user" ] || [ "$user" = root ]; then
+  die "cần --user <tài khoản chạy dịch vụ> (không chạy bằng root)"
+fi
 id "$user" >/dev/null 2>&1 || die "không có tài khoản $user"
 group="$(id -gn "$user")"
 [[ "$ROOT" =~ ^[A-Za-z0-9/._-]+$ ]] || die "đường dẫn $ROOT có ký tự đặc biệt — chuyển thư mục"

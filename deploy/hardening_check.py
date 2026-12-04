@@ -193,10 +193,9 @@ CONFIG_RULES: list[tuple[str, Callable[[Any], bool], str]] = [
     ("telemetry.enabled", eq(False), "tắt telemetry"),
     ("discovery.mdns.mode", eq("off"), "tắt mDNS"),
     ("models.catalogRefresh.enabled", eq(False), "không tải danh mục model"),
-    ("models.providers", lambda v: isinstance(v, dict) and set(v) == {"ollama"}, "chỉ một nhà cung cấp model: ollama"),
-    ("models.providers.ollama.baseUrl", lambda v: isinstance(v, str) and is_private_url(v), "Ollama ở máy/mạng riêng"),
+    ("models.providers", lambda v: isinstance(v, dict) and len(v) == 1 and set(v) <= {"ollama", "lmstudio"},
+     "chỉ một nhà cung cấp model cục bộ (ollama hoặc lmstudio)"),
     ("agents.defaults.model.fallbacks", eq([]), "không có model dự phòng"),
-    ("agents.defaults.modelPolicy.allow", eq(["ollama/*"]), "chỉ cho phép model ollama/*"),
     ("agents.defaults.skipBootstrap", eq(True), "OpenClaw không tự sinh file nhân cách"),
     ("agents.defaults.compaction.memoryFlush.enabled", eq(False), "không tự ghi bộ nhớ khi nén hội thoại"),
     ("memory.search.provider", eq("none"), "tìm bộ nhớ không gọi embeddings ngoài"),
@@ -235,6 +234,16 @@ def check_config(rep: Report, cfg: dict) -> None:
         value = get(cfg, path)
         rep.check(value is not MISSING and pred(value), label,
                   f"{label}: {path} = {json.dumps(None if value is MISSING else value, ensure_ascii=False)[:120]}")
+    providers = get(cfg, "models.providers")
+    if isinstance(providers, dict) and len(providers) == 1:
+        pname, pcfg = next(iter(providers.items()))
+        purl = get(pcfg, "baseUrl")
+        rep.check(isinstance(purl, str) and is_private_url(purl),
+                  f"{pname} ở máy/mạng riêng",
+                  f"{pname}.baseUrl không phải máy/mạng riêng: {purl}")
+        allow = get(cfg, "agents.defaults.modelPolicy.allow")
+        rep.check(allow == [f"{pname}/*"], f"chỉ cho phép model {pname}/*",
+                  f"agents.defaults.modelPolicy.allow = {json.dumps(None if allow is MISSING else allow, ensure_ascii=False)}")
     servers = get(cfg, "mcp.servers")
     if not isinstance(servers, dict) or not servers:
         rep.bad("mcp.servers trống")
