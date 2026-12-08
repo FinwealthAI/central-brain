@@ -15,7 +15,8 @@
     tailscale: { mode: "off" },
     controlUi: {
       enabled: true,
-      allowedOrigins: ["https://sonic.tail2a402b.ts.net", "https://tinphan-pc.tail2a402b.ts.net"],
+      // Máy tên "sonic" trên Tailscale: gốc https://sonic… → gateway (tailscale serve); comm-radar ở cổng :8710.
+      allowedOrigins: ["https://sonic.tail2a402b.ts.net"],
       automaticallyFetchFavicons: false,
       allowExternalEmbedUrls: false,
       embedSandbox: "strict",
