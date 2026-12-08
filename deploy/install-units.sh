@@ -51,31 +51,26 @@ aliases_dir="$(dirname "$aliases")"
 gemini_flag=()
 if [ -n "$(env_get BRAIN_GEMINI_KEY)" ]; then gemini_flag=(--gemini); else echo "! Chưa có BRAIN_GEMINI_KEY: không mở mạng tới Gemini"; fi
 
-user_home="$(getent passwd "$user" | cut -d: -f6)"
-[ -n "$user_home" ] || die "không tìm thấy thư mục home của $user"
-workspace_parent="$(dirname "$ROOT")"
-agy_bin="$(env_get AGY_ACP_BIN /snap/antigravity-cli/current/bin/agy)"
-agy_port="$(env_get AGY_ACP_BRIDGE_PORT 18791)"
-agy_token="$(env_get AGY_ACP_BRIDGE_TOKEN)"
-if [ -z "$agy_token" ]; then
-  agy_token="$(openssl rand -hex 32)"
-  printf '\nAGY_ACP_BRIDGE_TOKEN=%s\nAGY_ACP_BRIDGE_PORT=%s\n' "$agy_token" "$agy_port" >>"$ENV_FILE"
+backup_dir="$(env_get BACKUP_DIR)"
+units=(central-brain-gateway.service central-brain-guard.service central-brain-guard.path central-brain-guard.timer
+       central-brain-digest.service central-brain-digest.timer central-brain-notify@.service)
+enable=(central-brain-gateway.service central-brain-guard.path central-brain-guard.timer central-brain-digest.timer)
+
+# dọn unit đã bỏ: cầu nối agy (phiên chạy lệnh trên PC), bản tin Python (nay là cron của OpenClaw)
+for old in agy-acp-bridge.service central-brain-morning.timer central-brain-weekly.timer; do
+  if [ -e "/etc/systemd/system/$old" ]; then
+    systemctl disable --now "$old" 2>/dev/null || true
+    rm -f "/etc/systemd/system/$old"
+    echo "✓ Đã gỡ $old"
+  fi
+done
+rm -f /etc/systemd/system/central-brain-briefing@.service "$ROOT/data/agy-acp.env"
+if grep -q '^AGY_ACP_BRIDGE_' "$ENV_FILE"; then
+  sed -i '/^AGY_ACP_BRIDGE_\(TOKEN\|PORT\)=/d' "$ENV_FILE"
   chown "$user:$group" "$ENV_FILE"
   chmod 600 "$ENV_FILE"
-  echo "✓ Đã sinh AGY_ACP_BRIDGE_TOKEN mới trong .env"
+  echo "✓ Đã xoá token cầu nối agy khỏi .env"
 fi
-agy_env="$ROOT/data/agy-acp.env"
-umask 077
-printf 'AGY_ACP_BRIDGE_TOKEN=%s\nAGY_ACP_BRIDGE_PORT=%s\n' "$agy_token" "$agy_port" >"$agy_env"
-chown "$user:$group" "$agy_env"
-chmod 600 "$agy_env"
-umask 022
-
-backup_dir="$(env_get BACKUP_DIR)"
-units=(central-brain-gateway.service central-brain-briefing@.service central-brain-guard.service
-       central-brain-guard.path central-brain-guard.timer central-brain-morning.timer central-brain-weekly.timer
-       central-brain-notify@.service agy-acp-bridge.service)
-enable=(central-brain-gateway.service central-brain-guard.path central-brain-guard.timer agy-acp-bridge.service)
 if [ -n "$backup_dir" ]; then
   [[ "$backup_dir" =~ ^/[A-Za-z0-9/._-]+$ ]] || die "BACKUP_DIR phải là đường dẫn tuyệt đối, không ký tự đặc biệt"
   sudo -u "$user" mkdir -p "$backup_dir" || die "tài khoản $user không tạo được $backup_dir"
@@ -88,8 +83,7 @@ fi
 render() {
   sed -e "s|@USER@|$user|g" -e "s|@GROUP@|$group|g" -e "s|@DIR@|$ROOT|g" -e "s|@NODE@|$node_bin|g" \
       -e "s|@OPENCLAW@|$oc_dir|g" -e "s|@NODE_ROOT@|$node_root|g" -e "s|@BACKUP_DIR@|$backup_dir|g" \
-      -e "s|@ALIASES@|$aliases|g" -e "s|@ALIASES_DIR@|$aliases_dir|g" \
-      -e "s|@USER_HOME@|$user_home|g" -e "s|@WORKSPACE_PARENT@|$workspace_parent|g" -e "s|@AGY_BIN@|$agy_bin|g" "$1"
+      -e "s|@ALIASES@|$aliases|g" -e "s|@ALIASES_DIR@|$aliases_dir|g" "$1"
 }
 for unit in "${units[@]}"; do
   render "$ROOT/deploy/systemd/$unit.in" >"/etc/systemd/system/$unit"
@@ -110,9 +104,9 @@ done
 systemctl daemon-reload
 systemctl enable "${enable[@]}"
 if [ "$start" = 1 ]; then
-  systemctl restart agy-acp-bridge.service central-brain-gateway.service
-  systemctl start central-brain-guard.path central-brain-guard.timer
+  systemctl restart central-brain-gateway.service
+  systemctl start central-brain-guard.path central-brain-guard.timer central-brain-digest.timer
   [ -n "$backup_dir" ] && systemctl start central-brain-backup.timer
 fi
-echo "OK. Kiểm tra: make hardening   ·   Bật: sudo systemctl start agy-acp-bridge central-brain-gateway"
+echo "OK. Kiểm tra: make hardening   ·   Bật: sudo systemctl restart central-brain-gateway"
 systemctl list-timers 'central-brain-*' --no-pager || true

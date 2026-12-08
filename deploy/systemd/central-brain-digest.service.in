@@ -1,8 +1,6 @@
-# Bản tin (%i = morning | weekly). Kích hoạt bởi central-brain-morning.timer / central-brain-weekly.timer.
+# Báo cáo cuối ngày: bộ nhớ / tính cách / ghi chú agent đã đổi trong ngày (nguyên văn, không qua LLM).
 [Unit]
-Description=central-brain: bản tin %i
-After=network-online.target
-Wants=network-online.target
+Description=central-brain: báo cáo cuối ngày
 OnFailure=central-brain-notify@%n.service
 
 [Service]
@@ -11,15 +9,17 @@ User=@USER@
 Group=@GROUP@
 WorkingDirectory=@DIR@
 EnvironmentFile=@DIR@/.env
-Environment=CENTRAL_BRAIN_DIR=@DIR@ CENTRAL_BRAIN_ALIASES=@ALIASES@
-ExecStart=@DIR@/briefing/.venv/bin/python -I -m brain_briefing %i
-TimeoutStartSec=20min
+Environment=CENTRAL_BRAIN_DIR=@DIR@
+ExecStart=@DIR@/briefing/.venv/bin/python -I -m brain_briefing digest
+TimeoutStartSec=5min
+# /home ẩn (tmpfs): như guard + nhật ký của alias-guard (chỉ đọc; "-" = chưa có thì bỏ qua)
+ProtectHome=tmpfs
+BindReadOnlyPaths=@DIR@/briefing @DIR@/persona -@DIR@/data/state/alias-guard
+BindPaths=@DIR@/data/workspace @DIR@/data/workspace.git @DIR@/data/guard
+ReadWritePaths=@DIR@/data/workspace @DIR@/data/workspace.git @DIR@/data/guard
 MemoryDenyWriteExecute=yes
 NoNewPrivileges=yes
 ProtectSystem=strict
-# /home ẩn (tmpfs); bản tin chỉ cần mã briefing + đọc lịch sử workspace (tổng kết tuần), tất cả chỉ đọc
-ProtectHome=tmpfs
-BindReadOnlyPaths=@DIR@/briefing @DIR@/data/workspace @DIR@/data/workspace.git @ALIASES_DIR@
 PrivateTmp=yes
 PrivateDevices=yes
 ProtectKernelTunables=yes

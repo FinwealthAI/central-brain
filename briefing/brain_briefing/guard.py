@@ -1,15 +1,18 @@
-"""Canh workspace của agent: chụp lịch sử, giữ file nhân cách đúng bản của chủ, cách ly file lạ, báo ngay khi bộ nhớ đổi.
+"""Canh workspace của agent: chụp lịch sử, giữ file QUY TẮC đúng bản của chủ, cách ly file lạ, báo cáo cuối ngày.
 
-Vì sao cần: tool `write` của OpenClaw ghi kiểu file tạm + rename, nên quyền chỉ đọc KHÔNG chặn được việc thay SOUL.md/AGENTS.md
-(đã thử). Agent bị prompt injection (qua dữ liệu MCP, tin nhắn chuyển tiếp…) có thể sửa nhân cách hoặc cài skill để
-"sống dai". Guard chạy mỗi khi workspace đổi (systemd .path) + định kỳ:
+Lớp chặn chính nằm TRƯỚC khi ghi: alias-guard (plugins/alias-guard/policy.mjs) từ chối mọi lần ghi vào file quy tắc,
+skills/, cấu hình git. Guard là lưới an toàn phía sau + lịch sử để hoàn tác. Chạy mỗi khi workspace đổi (systemd .path)
++ định kỳ:
   0. .git/.gitattributes/.gitignore/.gitmodules lạ → cách ly TRƯỚC khi chụp: repo lồng làm `git add` lỗi (guard sập)
      hoặc biến thư mục thành gitlink (nội dung memory/ không vào lịch sử, không bị báo);
   1. chụp toàn bộ workspace vào git (git dir NGOÀI workspace) → giữ bằng chứng bản bị sửa. Git lỗi vẫn làm tiếp 2–3;
-  2. file nhân cách: bản gốc ở persona/ (ngoài workspace). Chủ sửa persona/ → áp dụng; workspace tự lệch → khôi phục + báo;
+  2. file nhân cách: bản gốc ở persona/ (ngoài workspace). Chủ sửa persona/ → áp dụng.
+     LOCKED (quy tắc: AGENTS, TOOLS, HEARTBEAT, BOOTSTRAP) tự lệch → khôi phục + báo NGAY.
+     FREE (tính cách: SOUL, USER, IDENTITY) — agent được tự sửa, không khôi phục, có trong báo cáo cuối ngày;
   3. skills/ trong workspace phải rỗng và chỉ đọc (500) (OpenClaw luôn nạp skill ở đây, không tắt được bằng config);
-  4. MEMORY.md, memory/ đổi (từ lần chạy trước tới commit CUỐI của lần này) → gửi chủ nguyên văn phần đổi (không qua
-     LLM): bộ nhớ chỉ được ghi khi chủ yêu cầu. Gửi lỗi → cảnh báo nằm chờ, lần sau gửi bù (deliver_alert).
+  4. bộ nhớ / tính cách / ghi chú đổi → KHÔNG báo ngay; `digest` gửi một báo cáo cuối ngày (nguyên văn phần đổi,
+     không qua LLM), đánh dấu ⚠ những lần ghi ngay sau khi agent đọc dữ liệu người khác (nhật ký của alias-guard).
+Cảnh báo an ninh (khôi phục, cách ly, git lỗi) gửi ngay; gửi lỗi → nằm chờ, lần sau gửi bù (deliver_alert).
 """
 
 from __future__ import annotations
@@ -29,10 +32,14 @@ from pathlib import Path
 from .gitstore import GitError, GitStore
 from .settings import Settings
 
-PERSONA = ("AGENTS.md", "SOUL.md", "USER.md", "IDENTITY.md", "TOOLS.md", "HEARTBEAT.md", "BOOTSTRAP.md")
+LOCKED = ("AGENTS.md", "TOOLS.md", "HEARTBEAT.md", "BOOTSTRAP.md")  # quy tắc: lệch → khôi phục
+FREE = ("SOUL.md", "USER.md", "IDENTITY.md")  # tính cách: agent tự sửa được, báo cuối ngày
+PERSONA = LOCKED + FREE
 FORBIDDEN = {".gitattributes", ".gitignore", ".gitmodules", ".git"}
 MEMORY_DIFF_CHARS = 1500
-PERSONA_MODE = 0o400  # chỉ chủ đọc; không chặn được rename nhưng ghi rõ ý định + guard kiểm
+DIGEST_DIFF_CHARS = 3500
+PERSONA_MODE = 0o400  # file quy tắc: chỉ đọc (không chặn được rename nhưng ghi rõ ý định + guard kiểm)
+FREE_MODE = 0o600  # file tính cách: agent sửa được
 SKILLS_MODE = 0o500  # thư mục chỉ đọc: tool write của OpenClaw KHÔNG tạo được file bên trong (đã thử)
 # nhãn trong commit message: bản tổng kết tuần đếm các lần guard phải can thiệp
 RESTORED_TAG = "KHÔI PHỤC"
@@ -46,8 +53,6 @@ class GuardReport:
     restored: list[str] = field(default_factory=list)
     quarantined: list[str] = field(default_factory=list)
     quarantine_dir: Path | None = None
-    memory_changes: list[tuple[str, str]] = field(default_factory=list)
-    memory_diff: str = ""
     first_run: bool = False
     git_error: str = ""
 
@@ -66,12 +71,6 @@ class GuardReport:
                 lines.append(f"   → {self.quarantine_dir}")
         if self.applied and not self.first_run:
             lines.append("✓ Đã áp dụng file nhân cách mới từ persona/: " + ", ".join(self.applied))
-        if self.memory_changes:
-            files = ", ".join(f"{s} {p}" for s, p in self.memory_changes)
-            lines.append(f"🧠 Bộ nhớ agent vừa đổi: {files}")
-            if self.memory_diff:
-                lines.append(self.memory_diff)
-            lines.append("Không phải bạn yêu cầu ghi? Xem lại tin nhắn/dữ liệu agent vừa đọc và sửa MEMORY.md.")
         if not lines:
             return None
         return "🛡 central-brain guard\n" + "\n".join(lines)
@@ -86,13 +85,13 @@ def _sha(path: Path) -> str | None:
         return None
 
 
-def _write_readonly(dst: Path, data: bytes) -> None:
+def _write_readonly(dst: Path, data: bytes, mode: int = PERSONA_MODE) -> None:
     # tên tạm NGẪU NHIÊN (O_EXCL): agent không chiếm trước được tên để chặn việc khôi phục
     fd, name = tempfile.mkstemp(prefix=f".{dst.name}.", suffix=".guard-tmp", dir=dst.parent)
     try:
         with os.fdopen(fd, "wb") as fh:
             fh.write(data)
-            os.fchmod(fh.fileno(), PERSONA_MODE)  # không phụ thuộc umask
+            os.fchmod(fh.fileno(), mode)  # không phụ thuộc umask
         if dst.is_dir() and not dst.is_symlink():
             raise IsADirectoryError(str(dst))
         os.replace(name, dst)
@@ -159,7 +158,18 @@ def _quarantine_forbidden(ws: Path, quarantine: _Quarantine) -> None:
 
 
 def is_memory_path(path: str) -> bool:
-    return path == "MEMORY.md" or path.startswith("memory/")
+    """MEMORY.md / memory/… ở gốc workspace HOẶC trong thư mục của agent (main/MEMORY.md — agents.ownership explicit)."""
+    parts = path.split("/")
+    return parts[-1] == "MEMORY.md" or "memory" in parts[:-1]
+
+
+def is_free_persona_path(path: str) -> bool:
+    parts = path.split("/")
+    return len(parts) <= 2 and parts[-1] in FREE
+
+
+def is_media_path(path: str) -> bool:
+    return "media" in path.split("/")[:2]
 
 
 def run_guard(settings: Settings, now: datetime | None = None) -> GuardReport:
@@ -198,21 +208,25 @@ def _guard(settings: Settings, now: datetime) -> GuardReport:
     except GitError as exc:
         report.git_error = str(exc)
 
-    # 2. file nhân cách
+    # 2. file nhân cách: chủ sửa persona/ → áp dụng; file QUY TẮC lệch → khôi phục; file TÍNH CÁCH: agent tự sửa được
     for name in PERSONA:
+        locked = name in LOCKED
         src, dst = settings.persona_dir / name, ws / name
         want = _sha(src)
         if want is None:
-            if dst.exists() or dst.is_symlink():
-                quarantine.take(dst)  # agent tự tạo file nhân cách mà chủ không có
+            if locked and (dst.exists() or dst.is_symlink()):
+                quarantine.take(dst)  # agent tự tạo file quy tắc mà chủ không có
             persona_state.pop(name, None)
             continue
         if dst.is_dir() and not dst.is_symlink():
             quarantine.take(dst)
         if persona_state.get(name) != want:
-            _write_readonly(dst, src.read_bytes())
+            _write_readonly(dst, src.read_bytes(), PERSONA_MODE if locked else FREE_MODE)
             persona_state[name] = want
             report.applied.append(name)
+        elif not locked:
+            if dst.is_file() and not dst.is_symlink() and stat.S_IMODE(dst.stat().st_mode) != FREE_MODE:
+                os.chmod(dst, FREE_MODE)
         elif _sha(dst) != want:
             if report.git_error and (dst.exists() or dst.is_symlink()):
                 quarantine.take(dst)  # không chụp được git: giữ bản bị sửa làm bằng chứng
@@ -243,16 +257,96 @@ def _guard(settings: Settings, now: datetime) -> GuardReport:
             if tags:
                 store.commit_all(f"guard {stamp}: " + "; ".join(tags))
             last = store.head()
-            # 4. bộ nhớ: so tới commit CUỐI (thay đổi lọt vào commit thứ hai cũng được báo); lần đầu chỉ lấy mốc
-            if prev and last and prev != last:
-                report.memory_changes = [(st, p) for st, p in store.changed(prev, last) if is_memory_path(p)]
-                if report.memory_changes:
-                    report.memory_diff = _short_diff(store.diff(prev, last, ("MEMORY.md", "memory")))
         except GitError as exc:
-            report.git_error, last = str(exc), prev  # giữ mốc cũ: lần sau so lại từ đó
+            report.git_error, last = str(exc), prev  # giữ mốc cũ
 
-    _save_state(state_path, {"persona": persona_state, "last_commit": last, "last_run": now.isoformat()})
+    # mốc báo cáo cuối ngày: lần đầu = commit hiện tại (không báo lại toàn bộ lịch sử)
+    digest_from = state.get("digest_from") or last
+    _save_state(state_path, {**state, "persona": persona_state, "last_commit": last, "last_run": now.isoformat(),
+                             "digest_from": digest_from})
     return report
+
+
+# ------------------------------------------------------------------------------------------------ báo cáo cuối ngày
+def _tainted_paths(log_file: Path | None, since: datetime | None) -> set[str]:
+    """Đường dẫn được ghi trong lượt agent đã đọc dữ liệu người khác (nhật ký của alias-guard), từ mốc `since`."""
+    if log_file is None:
+        return set()
+    try:
+        lines = log_file.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return set()
+    out: set[str] = set()
+    for line in lines:
+        try:
+            rec = json.loads(line)
+            at = datetime.fromisoformat(str(rec.get("at", "")).replace("Z", "+00:00"))
+        except (ValueError, AttributeError):
+            continue
+        if since is not None and at <= since:
+            continue
+        out.update(p for p in rec.get("paths", []) if isinstance(p, str))
+    return out
+
+
+def _digest_text(store: GitStore, base: str, head: str, tainted: set[str], now: datetime) -> str | None:
+    changed = [(st, p) for st, p in store.changed(base, head) if not is_media_path(p)]
+    mind = [(st, p) for st, p in changed if is_memory_path(p) or is_free_persona_path(p)]
+    other = [(st, p) for st, p in changed if (st, p) not in mind]
+    subjects = [s for s in store.run("log", "--format=%s", f"{base}..{head}", check=False).splitlines() if s]
+    restored = sum(RESTORED_TAG in s for s in subjects)
+    quarantined = sum(QUARANTINED_TAG in s for s in subjects)
+    if not mind and not other and not restored and not quarantined:
+        return None
+    lines = [f"📒 Báo cáo cuối ngày · {now:%d/%m/%Y}"]
+    if mind:
+        lines.append(f"🧠 Bộ nhớ & tính cách ({len(mind)} file):")
+        lines += [f"  {st} {p}{' ⚠' if p in tainted else ''}" for st, p in mind]
+        diff = _short_diff(store.diff(base, head, tuple(p for _, p in mind)), DIGEST_DIFF_CHARS)
+        if diff:
+            lines.append(diff)
+        if any(p in tainted for _, p in mind):
+            lines.append("⚠ = ghi ngay sau khi trợ lý đọc tin của người khác (comm-radar, tin tức). Đọc kỹ: điều gì "
+                         "không phải bạn dặn thì nhờ trợ lý xoá, hoặc sửa tay.")
+    if other:
+        lines.append("📁 File khác: " + ", ".join(f"{st} {p}" for st, p in other[:20])
+                     + (f" (+{len(other) - 20})" if len(other) > 20 else ""))
+    if restored or quarantined:
+        lines.append(f"🛡 Guard: khôi phục file quy tắc {restored} lần, cách ly {quarantined} lần (đã báo ngay lúc đó).")
+    lines.append("Lịch sử: git --git-dir=data/workspace.git --work-tree=data/workspace log -p")
+    return "\n".join(lines)
+
+
+def run_digest(settings: Settings, send: Callable[[str], None], now: datetime | None = None,
+               tainted_log: Path | None = None) -> str | None:
+    """Chụp workspace (guard) rồi gửi báo cáo thay đổi từ mốc lần trước. Gửi lỗi → KHÔNG dời mốc (lần sau gửi gộp).
+    Trả nội dung đã gửi (None nếu không có gì)."""
+    now = now or datetime.now()
+    report = run_guard(settings, now)
+    if report.git_error:
+        raise GitError(report.git_error)
+    lock = open(settings.guard_dir / "lock", "w")  # noqa: SIM115
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        state_path = settings.guard_dir / "state.json"
+        state = _load_state(state_path)
+        store = GitStore(settings.workspace_git, settings.workspace)
+        head, base = store.head(), state.get("digest_from")
+        text = None
+        if head and base and head != base:
+            since = None
+            if state.get("digest_at"):
+                try:
+                    since = datetime.fromisoformat(state["digest_at"])
+                except ValueError:
+                    since = None
+            text = _digest_text(store, base, head, _tainted_paths(tainted_log, since), now)
+        if text:
+            send(text)
+        _save_state(state_path, {**state, "digest_from": head or base, "digest_at": now.astimezone().isoformat()})
+        return text
+    finally:
+        lock.close()
 
 
 def deliver_alert(settings: Settings, alert: str | None, send: Callable[[str], None]) -> bool:

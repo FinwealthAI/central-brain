@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 
 import anyio
 
-from .llm import is_private_url
+from .net import is_private_url
 from .sources import Server, Step
 
 TIMEOUT_S = 45.0

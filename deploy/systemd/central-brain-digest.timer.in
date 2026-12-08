@@ -1,0 +1,11 @@
+# Báo cáo cuối ngày lúc 21:00 (máy tắt lúc đó → chạy khi bật lại).
+[Unit]
+Description=central-brain: báo cáo cuối ngày 21:00
+
+[Timer]
+OnCalendar=*-*-* 21:00:00 Asia/Ho_Chi_Minh
+Persistent=true
+Unit=central-brain-digest.service
+
+[Install]
+WantedBy=timers.target

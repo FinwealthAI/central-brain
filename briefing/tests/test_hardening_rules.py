@@ -65,11 +65,10 @@ def test_repo_config_matches_repo_sources():
     assert hc.mcp_url_vars(cfg) >= {"PRIVATE_FINANCE_MCP_URL", "HEALTH_MCP_URL", "THP_MCP_URL"}
 
 
-def test_deny_patterns_cover_every_write_verb():
+def test_repo_config_has_no_write_verb_deny_list():
+    """Đã bỏ 90 mẫu chặn theo động từ: toolFilter.include là danh sách trắng, hành động đi qua thẻ duyệt alias-guard."""
     text = (ROOT / "config" / "openclaw.json").read_text(encoding="utf-8")
-    deny = set(re.findall(r'"(\*__[a-z]+(?:_\*)?)"', text))
-    assert hc.MCP_WRITE_DENY <= deny
-    assert {"*__approve_*", "*__approve", "*__write"} <= hc.MCP_WRITE_DENY
+    assert not re.findall(r'"\*__[a-z]+', text)
     assert all(mcpcall.WRITE_NAME.match(f"{v}_x") and mcpcall.WRITE_NAME.match(v) for v in mcpcall.WRITE_VERBS)
 
 
@@ -111,28 +110,14 @@ def _models_cfg(**over):
             "model": {"primary": "google/gemini-4-hydrogen", "fallbacks": ["lmstudio/q"]},
             "utilityModel": {"primary": "lmstudio/q", "fallbacks": []},
             "compaction": {"model": "google/gemini-3.8-flash"},
-            "modelPolicy": {"allow": ["google/gemini-4-hydrogen", "google/gemini-3.8-flash",
-                                      "google-api/gemini-3.5-flash-lite", "lmstudio/*"]},
-        }, "ownership": "explicit", "entries": {
-            "main": {},
-            "noibo": {"model": {"primary": "lmstudio/q", "fallbacks": []}, "utilityModel": {"primary": "lmstudio/q"},
-                      "modelPolicy": {"allow": ["lmstudio/*"]}, "tools": {"deny": ["write", "edit"]}},
-            "agy": {"runtime": {"type": "acp", "acp": {"agent": "agy", "backend": "acpx"}}, "tools": {"deny": ["*"]}},
-        }},
-        "acp": {"enabled": True, "backend": "acpx", "defaultAgent": "agy", "allowedAgents": ["agy"]},
+            "modelPolicy": {"allow": ["google/gemini-4-hydrogen", "google/gemini-3.8-flash", "lmstudio/*"]},
+        }, "ownership": "explicit", "entries": {"main": {}}},
+        "acp": {"enabled": False},
         "bindings": [],
         "plugins": {"load": {"paths": [hc.ALIAS_PLUGIN_PATH]}, "entries": {
             "memory-core": {"config": {}},
             "alias-guard": {"enabled": True, "hooks": {"allowModelRequest": True, "allowConversationAccess": True}},
-            "acpx": {"enabled": True, "config": {
-                "permissionMode": "approve-reads",
-                "nonInteractivePermissions": "deny",
-                "openClawToolsMcpBridge": False,
-                "pluginToolsMcpBridge": False,
-                "nativeAgents": {"opencode": False, "qwen": False},
-                "agentProcessEnvAllow": ["AGY_ACP_BRIDGE_TOKEN", "AGY_ACP_BRIDGE_PORT"],
-                "agents": {"agy": {"command": hc.ACP_PROXY_CMD, "args": []}},
-            }},
+            "acpx": {"enabled": False},
         }},
     }
     for path, value in over.items():
@@ -150,7 +135,6 @@ def _models_cfg(**over):
 def _models_failed(cfg):
     rep = hc.Report()
     hc.check_models(rep, cfg)
-    hc.check_acp(rep, cfg)
     return rep.failed
 
 
@@ -163,7 +147,6 @@ def test_models_local_only_ok():
     cfg["agents"]["defaults"].update(model={"primary": "lmstudio/q", "fallbacks": []}, modelPolicy={"allow": ["lmstudio/*"]})
     cfg["agents"]["defaults"].pop("compaction")
     cfg["agents"].pop("entries")
-    cfg["plugins"]["entries"].pop("alias-guard")
     assert _models_failed(cfg) == 0
 
 
@@ -173,34 +156,20 @@ def test_models_local_only_ok():
     {"agents__defaults__model": {"primary": "google/gemini-4-hydrogen", "fallbacks": ["google/gemini-3.8-flash"]}},
     {"agents__defaults__modelPolicy": {"allow": ["google/*", "lmstudio/*"]}},
     {"plugins__entries__alias-guard": {"enabled": True, "hooks": {"allowModelRequest": False}}},
+    {"plugins__entries__alias-guard": {"enabled": False}},                   # không còn thẻ duyệt hành động
     {"plugins__load": {"paths": ["/tmp/x"]}},
     {"models__providers__google": {"baseUrl": "https://proxy.example/v1beta", "apiKey": "${BRAIN_GEMINI_KEY}"}},
     {"models__providers__google": {"baseUrl": hc.GEMINI_BASE, "apiKey": "AIzaLITERAL"}},
     {"models__providers__openai": {"baseUrl": "https://api.openai.com/v1"}},
     {"models__providers__lmstudio": {"baseUrl": "https://lmstudio.example.com/v1"}},
     {"plugins__entries__memory-core": {"hooks": {"allowConversationAccess": True}}},  # plugin khác đọc hội thoại
-    # chia tầng / agent noibo
-    {"agents__defaults__modelPolicy": {"allow": ["google/gemini-4-hydrogen", "lmstudio/*"]}},  # thiếu tầng nhanh
     {"agents__defaults__decisionModel": "google/gemini-decision-1"},
     {"agents__defaults__experimental": {"decisionAssistance": True}},
-    {"agents__entries__noibo__model": {"primary": "lmstudio/q", "fallbacks": ["google/gemini-4-hydrogen"]}},
-    {"agents__entries__noibo__model": {"primary": "google/gemini-4-hydrogen", "fallbacks": []}},
-    {"agents__entries__noibo__model": "lmstudio/q"},
-    {"agents__entries__noibo__modelPolicy": {"allow": ["lmstudio/*", "google/gemini-4-hydrogen"]}},
-    {"agents__entries__noibo__utilityModel": None},
-    {"agents__entries__noibo__tools": {"deny": ["write"]}},
-    {"agents__entries__khac": {}},
-    {"agents__ownership": None},
-    {"agents__defaults__systemAgent": {"agentId": "noibo"}},
-    {"bindings": [{"agentId": "noibo", "match": {"channel": "telegram", "accountId": "*"}}]},
-    {"bindings": None},
-    # ACP / agy isolation
-    {"agents__entries__agy__tools": {"deny": ["write"]}},
-    {"agents__entries__agy__runtime": {"type": "embedded"}},
-    {"plugins__entries__acpx__config__openClawToolsMcpBridge": True},
-    {"plugins__entries__acpx__config__permissionMode": "invalid"},
-    {"plugins__entries__acpx__config__agentProcessEnvAllow": ["BRAIN_GEMINI_KEY"]},
-    {"acp__allowedAgents": ["agy", "claude"]},
+    # một agent duy nhất, không ACP
+    {"agents__entries__noibo": {"model": {"primary": "lmstudio/q", "fallbacks": []}}},
+    {"agents__entries__main": {"utilityModel": "google/gemini-3.8-flash"}},
+    {"bindings": [{"agentId": "main", "match": {"channel": "telegram", "accountId": "*"}}]},
+    {"plugins__entries__acpx": {"enabled": True}},
 ])
 def test_models_violations_fail(over):
     assert _models_failed(_models_cfg(**over)) >= 1
@@ -211,7 +180,3 @@ def test_gemini_key_formats():
     bad = ["AIza" + "a" * 34, "AQ.short", "ya29.token", "AQ." + "a" * 50 + " "]
     assert all(hc.GEMINI_KEY.fullmatch(k) for k in ok)
     assert not any(hc.GEMINI_KEY.fullmatch(k) for k in bad)
-
-
-def test_router_fast_model_read_from_plugin():
-    assert hc.router_fast_model() == "google-api/gemini-3.5-flash-lite"

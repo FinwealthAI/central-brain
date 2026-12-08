@@ -48,18 +48,12 @@ class Settings:
     persona_dir: Path
     guard_dir: Path
     sources: Path
-    ollama_url: str
-    llm_api: str
-    model: str
-    num_ctx: int
-    max_input_chars: int
-    bot_token: str
-    owner_id: str
     timezone: str
     aliases_file: Path | None = None  # bảng bí danh dùng chung (comm-radar/config/aliases.yaml)
     gateway_url: str = "ws://127.0.0.1:18789"
     gateway_token: str = ""
     briefing_session_key: str = "agent:main:main"
+    taint_log: Path | None = None  # nhật ký của alias-guard: ghi bộ nhớ sau khi đọc dữ liệu người khác
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
@@ -78,24 +72,10 @@ class Settings:
             persona_dir=path("CENTRAL_BRAIN_PERSONA", base / "persona"),
             guard_dir=path("CENTRAL_BRAIN_GUARD_DIR", data / "guard"),
             sources=path("BRIEFING_SOURCES", base / "briefing" / "sources.toml"),
-            ollama_url=env.get("BRIEFING_LLM_URL", "").strip() or env.get("BRIEFING_OLLAMA_URL", "").strip() or "http://127.0.0.1:11434",
-            llm_api=(env.get("BRIEFING_LLM_API", "").strip() or "ollama").lower(),
-            model=env.get("BRIEFING_MODEL", "").strip() or "qwen3:14b",
-            num_ctx=_int(env.get("BRIEFING_NUM_CTX"), 16384, 4096, 131072),
-            max_input_chars=_int(env.get("BRIEFING_MAX_INPUT_CHARS"), 24000, 2000, 200000),
-            bot_token=env.get("BRAIN_BOT_TOKEN", "").strip(),
-            owner_id=env.get("OWNER_TELEGRAM_ID", "").strip(),
             timezone=env.get("BRIEFING_TZ", "").strip() or "Asia/Ho_Chi_Minh",
             aliases_file=path("CENTRAL_BRAIN_ALIASES", base.parent / "comm-radar" / "config" / "aliases.yaml"),
             gateway_url=env.get("OPENCLAW_GATEWAY_URL", "").strip() or "ws://127.0.0.1:18789",
             gateway_token=env.get("OPENCLAW_GATEWAY_TOKEN", "").strip(),
             briefing_session_key=env.get("BRIEFING_SESSION_KEY", "").strip() or "agent:main:main",
+            taint_log=path("CENTRAL_BRAIN_TAINT_LOG", data / "state" / "alias-guard" / "tainted-writes.jsonl"),
         )
-
-
-def _int(raw: str | None, default: int, low: int, high: int) -> int:
-    try:
-        value = int(str(raw).strip()) if raw not in (None, "") else default
-    except ValueError:
-        return default
-    return min(max(value, low), high)

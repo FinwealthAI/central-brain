@@ -1,4 +1,4 @@
-# Canh workspace: chụp lịch sử, khôi phục file nhân cách, cách ly file lạ, báo khi bộ nhớ đổi.
+# Canh workspace: chụp lịch sử, khôi phục file quy tắc, cách ly file lạ (bộ nhớ: báo cáo cuối ngày — digest).
 [Unit]
 Description=central-brain: canh workspace agent
 OnFailure=central-brain-notify@%n.service

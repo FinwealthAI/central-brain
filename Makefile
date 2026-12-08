@@ -1,7 +1,7 @@
 # central-brain — lệnh thường dùng. Thứ tự lần đầu trên tinphan-pc:
 #   make venv → deploy/install-openclaw.sh → cp .env.example .env (điền, chmod 600) → make init → make check
 #   → sudo deploy/install-units.sh --start → make hardening → make egress-test
-.PHONY: venv test lint init check tokens hardening dry-morning dry-weekly guard backup egress-test
+.PHONY: venv test lint init check tokens hardening dry-digest guard backup egress-test
 
 PY := briefing/.venv/bin/python
 # CENTRAL_BRAIN_DIR tường minh: không phụ thuộc nơi cài gói briefing
@@ -16,7 +16,6 @@ NODE ?= node
 test:
 	cd briefing && .venv/bin/python -m pytest -q
 	cd plugins/alias-guard && $(NODE) --test
-	cd plugins/agy-acp-proxy && $(NODE) --test
 
 lint:
 	$(PY) -m pyflakes briefing/brain_briefing briefing/tests deploy/hardening_check.py deploy/egress.py deploy/stage_data.py deploy/privacy_audit.py
@@ -37,11 +36,9 @@ tokens:
 hardening:
 	$(PY) -I deploy/hardening_check.py --runtime
 
-dry-morning:
-	$(BIN) --env-file .env morning --dry-run
-
-dry-weekly:
-	$(BIN) --env-file .env weekly --dry-run
+# xem thử báo cáo cuối ngày (không gửi, không dời mốc)
+dry-digest:
+	$(BIN) --env-file .env digest --dry-run
 
 guard:
 	$(BIN) --env-file .env guard

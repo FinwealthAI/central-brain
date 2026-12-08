@@ -1,12 +1,19 @@
 # central-brain
 
-Trợ lý riêng trên tinphan-pc: **OpenClaw** (bản build từ mã nguồn, khoá chặt) nói chuyện với chủ qua **Brain Bot**
-(Telegram), suy nghĩ bằng **Gemini API** (`gemini-4-hydrogen`, khoá project trả phí; nén hội thoại `gemini-3.8-flash`)
-với **LM Studio cục bộ** (qwen/qwen4-35b-a3b) làm dự phòng và cho việc phụ (đặt tên phiên, tóm tắt tiến độ), đọc dữ
-liệu qua các **MCP chỉ đọc**. Mọi yêu cầu gửi model đi qua plugin **alias-guard**: tên thật trong bảng bí danh (dùng
-chung với comm-radar), SĐT, email, số giấy tờ/tài khoản, tên tài khoản và tên máy được thay trước khi gửi; tin trả lời
-chủ được đổi bí danh về tên. Không có `BRAIN_GEMINI_KEY` thì chạy hoàn toàn bằng LM Studio.
+Trợ lý riêng trên tinphan-pc: **OpenClaw** (bản build từ mã nguồn) — **một agent duy nhất** nói chuyện với chủ qua
+**App OpenClaw** (iPhone, qua Tailscale), suy nghĩ bằng **Gemini API** (`gemini-4-hydrogen`, khoá project trả phí; nén
+hội thoại `gemini-3.8-flash`) với **LM Studio cục bộ** làm dự phòng và cho việc phụ (đặt tên phiên, tóm tắt tiến độ).
 
+Plugin **alias-guard** đứng giữa agent và thế giới:
+- **Bí danh**: tên thật trong bảng (dùng chung với comm-radar), SĐT, email, số giấy tờ/tài khoản, tên tài khoản và tên
+  máy được thay trước khi gửi Gemini; tin trả lời chủ được đổi bí danh về tên.
+- **Chính sách tool** (`plugins/alias-guard/policy.mjs`): đọc → tự do; ghi **bộ nhớ / tính cách** → không hỏi, có
+  trong **báo cáo cuối ngày 21:00**; mọi **hành động** (thêm lịch/lời nhắc, ghi vào MCP…) → **thẻ duyệt trên App**;
+  file quy tắc (AGENTS/TOOLS/HEARTBEAT/BOOTSTRAP), `skills/` → chặn.
+- Luôn hỏi dù sau này nới lỏng: việc **ra ngoài / không rút lại được** (gửi cho người khác, xoá, tiền — thẻ mức
+  `critical`) và việc trong lượt mà agent **vừa đọc dữ liệu do người khác viết** (comm-radar, tin tức — thẻ ghi rõ lý do).
+
+Không có `BRAIN_GEMINI_KEY` thì chạy hoàn toàn bằng LM Studio.
 
 | Nguồn | Địa chỉ | Dữ liệu |
 |---|---|---|
@@ -17,12 +24,18 @@ chủ được đổi bí danh về tên. Không có `BRAIN_GEMINI_KEY` thì ch�
 | thp | Tailscale :8770/mcp (máy chủ sonic) | Trợ lý danh mục: việc cần xử lý với khách, sự kiện, sở hữu ≥ 5% |
 
 Quy ước MCP nội bộ: mỗi server có **token đầy đủ** (cho chủ dùng qua Claude/Cursor) và **token chỉ đọc** (cho
-central-brain) — server chỉ liệt kê tool đọc cho token chỉ đọc. comm-radar: `MCP_READ_TOKEN`; health: `MCP_READ_TOKEN`;
-ví: token tạo không có `--write`; thp: chỉ có tool đọc (`THP_MCP_TOKEN`). `make tokens` từ chối mọi token còn thấy tool ghi.
+central-brain). Giai đoạn 1 (12/2026): central-brain vẫn dùng token chỉ đọc; agent thấy tool nào là do
+`toolFilter.include` (danh sách trắng) trong `config/openclaw.json`. Mở một tool ghi = thêm vào `toolFilter.include`
++ đổi sang token có quyền ghi; mỗi lần gọi vẫn qua thẻ duyệt. `make tokens` hiện còn từ chối token thấy tool ghi —
+nới khi mở tool ghi đầu tiên.
 
-Bản tin sáng (07:30) và tổng kết tuần (20:00 Chủ nhật) **không** dùng cron của OpenClaw: `brain-briefing` (Python)
-gọi đúng danh sách tool trong `briefing/sources.toml`, LM Studio cục bộ chỉ tóm tắt (không gửi Gemini), bí danh được
-đổi về tên trước khi gửi, nguồn nào lỗi được ghi ở cuối tin.
+**Hai tầng duyệt, khác nhau:** comm-radar duyệt *việc có thật không* (`candidate → open`, chưa thực thi gì);
+central-brain duyệt *từng hành động với thông số cụ thể* (thẻ trên App). Nhận/bỏ việc chỉ làm ở comm-radar.
+
+**Bản tin sáng 07:00** = cron của OpenClaw (job "Bản tóm tắt buổi sáng") chạy trên agent main, đi qua alias-guard như
+mọi lượt chat; nội dung yêu cầu mẫu ở `config/morning-cron-prompt.txt`. Trong cron không có ai duyệt → mọi hành động bị
+chặn. **Báo cáo cuối ngày 21:00** (`brain-briefing digest`): bộ nhớ / tính cách / ghi chú agent đã đổi, nguyên văn,
+⚠ cho những lần ghi ngay sau khi agent đọc dữ liệu người khác.
 
 An ninh: đọc [HARDENING.md](HARDENING.md) — mô hình đe doạ, guard chống đầu độc bộ nhớ, giới hạn mạng, thử nghiệm.
 
@@ -30,8 +43,8 @@ An ninh: đọc [HARDENING.md](HARDENING.md) — mô hình đe doạ, guard ch�
 
 ```
 config/openclaw.json      cấu hình OpenClaw (JSON5, chỉ ${VAR}, quyền 600)
-briefing/                 brain-briefing: bản tin, check-tokens, guard (Python, có test)
-plugins/alias-guard/      plugin OpenClaw: tên thật ↔ bí danh quanh mọi yêu cầu model (node --test)
+briefing/                 brain-briefing: guard, báo cáo cuối ngày, check-tokens (Python, có test)
+plugins/alias-guard/      plugin OpenClaw: bí danh quanh mọi yêu cầu model + chính sách tool/thẻ duyệt (node --test)
 skills/                   skill cho agent (bản tin theo yêu cầu) — ngoài workspace, agent không sửa được
 templates/                mẫu file nhân cách + MEMORY.md
 deploy/                   cài đặt, systemd, egress, sao lưu/khôi phục, hardening_check
@@ -49,13 +62,13 @@ toán (KHÔNG `/login google`).
 ```bash
 make venv                                   # briefing/.venv
 deploy/install-openclaw.sh                  # clone tag v2026.12.1, kiểm commit 6a27c358…, pnpm build → vendor/openclaw
-cp .env.example .env && chmod 600 .env      # điền: token gateway, Brain Bot, owner id, token MCP chỉ đọc, BACKUP_*,
+cp .env.example .env && chmod 600 .env      # điền: token gateway, token MCP chỉ đọc, BACKUP_*,
                                             #   BRAIN_GEMINI_KEY (để trống = chỉ LM Studio)
 make init                                   # persona/, data/, lịch sử workspace, guard lần đầu
 $EDITOR persona/USER.md persona/SOUL.md     # guard tự áp dụng vào workspace
 make check                                  # lint + test + cấu hình (không cần dịch vụ chạy)
 make tokens                                 # token MCP chỉ đọc + đủ tool bản tin cần
-make dry-morning                            # xem thử bản tin (không gửi)
+make dry-digest                             # xem thử báo cáo cuối ngày (không gửi)
 sudo deploy/install-units.sh --start        # systemd: gateway, guard, bản tin, sao lưu, giới hạn mạng
 make hardening && make egress-test          # kiểm toàn bộ + thử chặn mạng thật
 ```
@@ -69,15 +82,16 @@ khi bật Gemini.
 |---|---|
 | Trạng thái | `systemctl status central-brain-gateway` · `systemctl list-timers 'central-brain-*'` |
 | Log | `journalctl -u central-brain-gateway -f` · `journalctl -u 'central-brain-briefing@*'` |
-| Gửi bản tin ngay | `sudo systemctl start central-brain-briefing@morning` |
-| Sửa nhân cách | sửa `persona/*.md` (guard áp dụng trong vài giây, báo ✓) |
-| Chọn tầng model (Telegram) | `/nhanh <câu>` flash-lite · `/suyluan <câu>` suy nghĩ kỹ · `/noibo <câu>` chỉ LM Studio, phiên riêng · `/tudong` bỏ chọn; không lệnh = tự phân loại. Log: `journalctl -u central-brain-gateway \| grep "alias-guard: tầng"` |
+| Bản tin sáng | App OpenClaw → Automations → "Bản tóm tắt buổi sáng" (chạy ngay / sửa giờ) |
+| Báo cáo cuối ngày ngay | `sudo systemctl start central-brain-digest` · xem thử: `make dry-digest` |
+| Thẻ duyệt | App hiện thẻ khi agent muốn hành động; không thấy thẻ thì gõ `/approve <mã>`. Log: `journalctl -u central-brain-gateway \| grep "alias-guard: \(xin duyệt\|CHẶN\)"` |
+| Sửa quy tắc / nhân cách | sửa `persona/*.md` (guard áp dụng trong vài giây, báo ✓). AGENTS/TOOLS/HEARTBEAT/BOOTSTRAP: agent không sửa được; SOUL/USER/IDENTITY: agent tự cập nhật được, bản chủ sửa ở persona/ đè lên |
 | Tên người lạ (NG-/TC-xxxxx) | comm-radar tự đặt mã; tin gửi chủ tự đổi về tên (alias-guard hỏi `/internal/alias-names` bằng `COMM_RADAR_NAMES_TOKEN`), Gemini chỉ thấy mã. Không cần sửa tay |
 | Thêm bí danh | sửa `../comm-radar/config/aliases.yaml` (alias-guard và comm-radar tự nạp lại); thử: `docker compose exec core comm-radar aliases --test "…"` |
 | Kiểm payload gửi model | HARDENING.md mục 1b → `python3 -I deploy/privacy_audit.py payload.jsonl` |
-| Xem lịch sử bộ nhớ | `git --git-dir=data/workspace.git --work-tree=data/workspace log -p -- MEMORY.md memory/` |
+| Xem lịch sử bộ nhớ | `git --git-dir=data/workspace.git --work-tree=data/workspace log -p -- main/MEMORY.md main/memory/ MEMORY.md memory/` |
 | Sao lưu ngay | `sudo systemctl start central-brain-backup` |
 | Khôi phục (thử mỗi tháng) | `deploy/restore.sh --identity KHOÁ_AGE central-brain-….tar.age` |
 | Sau khi sửa cấu hình | `make check && sudo systemctl restart central-brain-gateway && make hardening` |
 
-Lỗi của bất kỳ dịch vụ nào (`central-brain-*`) → tin ⚠️ qua Brain Bot.
+Lỗi của bất kỳ dịch vụ nào (`central-brain-*`) → tin ⚠️ vào App OpenClaw.

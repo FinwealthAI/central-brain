@@ -1,3 +1,4 @@
 # Bộ nhớ dài hạn
 
-Chỉ ghi khi chủ yêu cầu rõ ràng. Mỗi dòng: `- YYYY-MM-DD: điều cần nhớ`. Mọi thay đổi ở đây được báo ngay cho chủ.
+Trợ lý tự ghi điều lâu dài về chủ (mỗi dòng: `- YYYY-MM-DD: điều cần nhớ`); nhật ký ngày ở `memory/YYYY-MM-DD.md`.
+Mọi thay đổi có trong báo cáo cuối ngày (21:00).

@@ -13,8 +13,6 @@ from brain_briefing.settings import Settings
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True)
 WRITES = ToolAnnotations(readOnlyHint=False)
-BOT_TOKEN = "123456:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
-OWNER = "777"
 
 
 def radar_server() -> MCPServer:
@@ -140,9 +138,6 @@ def env(tmp_path, sources_file) -> dict[str, str]:
         "PF_TOKEN": "p" * 32,
         "OPENCLAW_GATEWAY_URL": "ws://127.0.0.1:18789",
         "OPENCLAW_GATEWAY_TOKEN": "g" * 48,
-        "BRAIN_BOT_TOKEN": BOT_TOKEN,
-        "OWNER_TELEGRAM_ID": OWNER,
-        "BRIEFING_OLLAMA_URL": "http://127.0.0.1:9",
         "PATH": "/usr/bin:/bin",
     }
 

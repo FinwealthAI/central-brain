@@ -1,9 +1,11 @@
-"""brain-briefing — bản tin sáng / tổng kết tuần / kiểm token / canh workspace.
+"""brain-briefing — canh workspace / báo cáo cuối ngày / kiểm token / đẩy cảnh báo hệ thống.
 
-  brain-briefing morning  [--dry-run] [--no-llm]     gọi tool cố định → LLM cục bộ tóm tắt → gửi Brain Bot
-  brain-briefing weekly   [--dry-run] [--no-llm]     như trên + thay đổi bộ nhớ agent trong tuần (nguyên văn)
+Bản tin sáng KHÔNG ở đây: chạy bằng cron của OpenClaw trên agent main (config/morning-cron-prompt.txt).
+
+  brain-briefing guard                               chụp workspace, khôi phục file quy tắc, cách ly file lạ
+  brain-briefing digest [--dry-run]                  báo cáo cuối ngày: bộ nhớ/tính cách/ghi chú đã đổi (nguyên văn)
   brain-briefing check-tokens [--expect TÊN ...]     token MCP phải CHỈ ĐỌC và có đủ tool bản tin cần
-  brain-briefing guard                               chụp workspace, khôi phục nhân cách, cách ly file lạ, báo bộ nhớ đổi
+  brain-briefing notify "<nội dung>"                 đẩy cảnh báo hệ thống vào App OpenClaw
 
 Tuỳ chọn chung: --env-file .env (đọc KEY=VALUE, không chạy shell), --sources sources.toml.
 Mã thoát: 0 xong; 1 lỗi (gửi không được, token có quyền ghi, cấu hình sai); 2 sai cách dùng.
@@ -22,8 +24,8 @@ from zoneinfo import ZoneInfo
 import anyio
 import yaml
 
-from . import aliases, compose, gateway, guard, llm, mcpcall, sources
-from .gitstore import GitError, GitStore
+from . import aliases, gateway, guard, mcpcall, sources
+from .gitstore import GitError
 from .settings import Settings, load_env_file
 
 
@@ -31,53 +33,48 @@ def log(msg: str) -> None:
     print(f"brain-briefing: {msg}", file=sys.stderr, flush=True)
 
 
-async def _briefing(settings: Settings, kind: str, *, dry_run: bool, no_llm: bool) -> int:
-    servers, briefs = sources.load(settings.sources)
-    outcomes = await mcpcall.run_steps(servers, briefs[kind])
-    for o in outcomes:
-        if not o.ok:
-            log(f"{o.step.server}/{o.step.tool}: {o.error}")
-    now = datetime.now(ZoneInfo(settings.timezone))
-
-    if no_llm:
-        body = compose.fallback_body(outcomes, "chạy với --no-llm")
-    elif not any(o.ok for o in outcomes):
-        body = "(Không lấy được nguồn dữ liệu nào.)"
-    else:
-        prompt = compose.build_prompt(kind, outcomes, now, settings.max_input_chars)
-        try:
-            text = await llm.summarize(settings.ollama_url, settings.model, compose.SYSTEM_PROMPTS[kind], prompt,
-                                       num_ctx=settings.num_ctx, api=settings.llm_api)
-            body = compose.clean_llm(text)
-        except llm.LLMError as exc:
-            log(f"LLM: {exc}")
-            body = compose.fallback_body(outcomes, f"LLM cục bộ lỗi ({exc})")
-
-    extra = []
-    if kind == "weekly":
-        extra.append(compose.memory_section(GitStore(settings.workspace_git, settings.workspace)))
-    message = compose.assemble(kind, now, body, outcomes, extra)
-    try:  # dữ liệu MCP đã ẩn danh; bản tin chỉ gửi chủ → đổi bí danh về tên. Bảng lỗi → giữ bí danh.
-        message = aliases.to_names(message, aliases.load_display_map(settings.aliases_file))
+def _to_names(settings: Settings, text: str) -> str:
+    """Bí danh → tên cho tin gửi chủ. Bảng lỗi → giữ bí danh (an toàn, không chặn tin)."""
+    try:
+        return aliases.to_names(text, aliases.load_display_map(settings.aliases_file))
     except (OSError, ValueError, yaml.YAMLError) as exc:
         log(f"bảng bí danh: {exc} — giữ nguyên bí danh")
+        return text
 
-    if dry_run:
-        print(message)
-        return 0
-    label = "Bản tin sáng" if kind == "morning" else "Tổng kết tuần"
+
+def _push(settings: Settings, text: str, label: str) -> None:
+    anyio.run(lambda: gateway.send(settings.gateway_url, settings.gateway_token, text,
+                                   session_key=settings.briefing_session_key, label=label))
+
+
+def _digest(settings: Settings, *, dry_run: bool) -> int:
+    def send(text: str) -> None:
+        text = _to_names(settings, text)
+        if dry_run:
+            print(text)
+        else:
+            _push(settings, text, "Báo cáo cuối ngày")
     try:
-        parts = await gateway.send(
-            settings.gateway_url,
-            settings.gateway_token,
-            message,
-            session_key=settings.briefing_session_key,
-            label=label,
-        )
-    except gateway.GatewayError as exc:
-        log(f"đẩy vào App OpenClaw lỗi: {exc}")
+        if dry_run:
+            # xem thử: không dời mốc báo cáo — chạy trên bản sao trạng thái
+            state = settings.guard_dir / "state.json"
+            saved = state.read_bytes() if state.exists() else None
+            try:
+                text = guard.run_digest(settings, send, datetime.now(ZoneInfo(settings.timezone)), settings.taint_log)
+            finally:
+                if saved is not None:
+                    state.write_bytes(saved)
+        else:
+            text = guard.run_digest(settings, send, datetime.now(ZoneInfo(settings.timezone)), settings.taint_log)
+    except (OSError, GitError, subprocess.SubprocessError) as exc:
+        log(f"báo cáo cuối ngày lỗi: {exc}")
         return 1
-    log(f"đã đẩy {kind} vào App OpenClaw: {parts} tin, {sum(o.ok for o in outcomes)}/{len(outcomes)} nguồn")
+    except gateway.GatewayError as exc:
+        log(f"không đẩy được báo cáo vào App OpenClaw (mai gửi gộp): {exc}")
+        return 1
+    log("báo cáo cuối ngày: " + ("đã gửi" if text and not dry_run else "không có thay đổi" if not text else "xem thử"))
+    if dry_run and not text:
+        print("(không có thay đổi từ lần báo cáo trước)")
     return 0
 
 
@@ -136,15 +133,7 @@ def _guard(settings: Settings) -> int:
         guard.deliver_alert(
             settings,
             alert,
-            lambda text: anyio.run(
-                lambda: gateway.send(
-                    settings.gateway_url,
-                    settings.gateway_token,
-                    text,
-                    session_key=settings.briefing_session_key,
-                    label="Cảnh báo guard",
-                )
-            ),
+            lambda text: _push(settings, text, "Cảnh báo guard"),
         )
     except gateway.GatewayError as exc:
         log(f"không đẩy được cảnh báo guard vào App OpenClaw (đã lưu, lần sau gửi bù): {exc}")
@@ -175,14 +164,12 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--env-file", type=Path, help="đọc biến từ file .env (đè biến cùng tên trong môi trường, như systemd)")
     p.add_argument("--sources", type=Path, help="sources.toml (mặc định: $BRIEFING_SOURCES hoặc briefing/sources.toml)")
     sub = p.add_subparsers(dest="command", required=True)
-    for kind in sources.KINDS:
-        sp = sub.add_parser(kind, help="bản tin sáng" if kind == "morning" else "tổng kết tuần")
-        sp.add_argument("--dry-run", action="store_true", help="in ra màn hình, không gửi")
-        sp.add_argument("--no-llm", action="store_true", help="không gọi LLM, gửi dữ liệu gốc rút gọn")
     ct = sub.add_parser("check-tokens", help="token MCP chỉ đọc + đủ tool")
     ct.add_argument("--expect", action="append", default=[], metavar="SERVER",
                     help="server bắt buộc phải cấu hình (lặp lại được)")
     sub.add_parser("guard", help="canh workspace agent")
+    dg = sub.add_parser("digest", help="báo cáo cuối ngày: bộ nhớ/tính cách đã đổi")
+    dg.add_argument("--dry-run", action="store_true", help="in ra màn hình, không gửi, không dời mốc")
     nt = sub.add_parser("notify", help="đẩy cảnh báo hệ thống vào App OpenClaw")
     nt.add_argument("message", help="nội dung cảnh báo")
     return p
@@ -202,8 +189,8 @@ def main(argv: list[str] | None = None) -> int:
         settings = Settings(**{**settings.__dict__, "sources": args.sources})
 
     try:
-        if args.command in sources.KINDS:
-            return anyio.run(lambda: _briefing(settings, args.command, dry_run=args.dry_run, no_llm=args.no_llm))
+        if args.command == "digest":
+            return _digest(settings, dry_run=args.dry_run)
         if args.command == "check-tokens":
             return anyio.run(_check_tokens, settings, args.expect)
         if args.command == "notify":
