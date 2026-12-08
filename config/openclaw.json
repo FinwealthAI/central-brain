@@ -197,6 +197,7 @@
       "personal_instructions",
       "sessions", // chủ: đổi model/xoá/reset phiên — không cần qua chat
       "session_project", // chuyển hội thoại vào project (checkout)
+      "intent", // trigger theo từ khoá (senderScope "anyone" = người lạ kích hoạt được); nhắc theo giờ dùng nodes reminders.add
     ],
     codeMode: false, // "auto" mặc định: chế độ này đưa exec cho model
     toolSearch: false, // ít tool: model nhỏ gọi trực tiếp tốt hơn qua lớp tìm tool
