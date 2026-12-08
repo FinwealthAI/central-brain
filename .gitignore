@@ -3,7 +3,7 @@
 .env.*
 !.env.example
 data/
-persona/
+/persona/
 restore-*/
 *.age
 *.gpg
