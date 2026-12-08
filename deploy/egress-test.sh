@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Thử giới hạn mạng ra THẬT (cần sudo): chạy curl trong một unit tạm tên central-brain-* (nhận cùng drop-in egress).
-#   example.com     phải BỊ CHẶN
-#   api.telegram.org phải QUA ĐƯỢC
+#   example.com      phải BỊ CHẶN
+#   api.telegram.org phải BỊ CHẶN (đã bỏ Telegram hoàn toàn)
+#   finwealth.vn     phải QUA ĐƯỢC
 set -uo pipefail
 user="$(id -un)"
 probe() {
@@ -16,9 +17,15 @@ else
   echo "✓ example.com bị chặn"
 fi
 if code="$(probe b https://api.telegram.org/)"; then
-  echo "✓ api.telegram.org qua được (HTTP $code)"
+  echo "✗ api.telegram.org KHÔNG bị chặn (HTTP $code) — chạy lại sudo deploy/install-units.sh"
+  fail=1
 else
-  echo "✗ api.telegram.org bị chặn — Brain Bot sẽ không chạy; chạy lại sudo deploy/install-units.sh"
+  echo "✓ api.telegram.org bị chặn (đã tắt Telegram)"
+fi
+if code="$(probe c https://finwealth.vn/)"; then
+  echo "✓ finwealth.vn qua được (HTTP $code)"
+else
+  echo "✗ finwealth.vn bị chặn — chạy lại sudo deploy/install-units.sh"
   fail=1
 fi
 exit "$fail"

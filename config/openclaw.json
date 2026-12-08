@@ -1,5 +1,6 @@
-// central-brain: OpenClaw khoá chặt cho MỘT người dùng, chỉ dùng LLM CỤC BỘ (Ollama trên tinphan-pc),
-// chỉ nói chuyện qua Telegram (Brain Bot) với đúng một user id.
+// central-brain: OpenClaw khoá chặt cho MỘT người dùng, trò chuyện qua App OpenClaw (qua Tailscale Serve → 127.0.0.1).
+// Phiên hỏi đáp (main): Gemini API (trả phí) qua plugin alias-guard (tên thật → bí danh; lỗi = không gửi) + LM Studio
+// cục bộ dự phòng/tác vụ phụ + 5 MCP chỉ đọc. Phiên PC riêng (agy): ACP qua cầu nối ngoài sandbox (chặn .env & MCP riêng tư).
 // Định dạng JSON5. Mọi bí mật lấy từ biến môi trường ${VAR}: systemd nạp từ central-brain/.env.
 // KHÔNG ghi token thẳng vào file này. Kiểm trước khi chạy: make check (openclaw config validate + deploy/hardening_check.py).
 {
@@ -8,10 +9,48 @@
     mode: "local",
     bind: "loopback",
     port: 18789,
+    trustedProxies: ["127.0.0.1"],
     auth: { mode: "token", token: "${OPENCLAW_GATEWAY_TOKEN}", allowTailscale: false },
     tailscale: { mode: "off" },
-    controlUi: { enabled: false, automaticallyFetchFavicons: false },
-    nodes: { pairing: { autoApproveLocal: false } },
+    controlUi: {
+      enabled: true,
+      allowedOrigins: ["https://sonic.tail2a402b.ts.net", "https://tinphan-pc.tail2a402b.ts.net"],
+      automaticallyFetchFavicons: false,
+      allowExternalEmbedUrls: false,
+      embedSandbox: "strict",
+      communityInvite: false,
+      dangerouslyDisableDeviceAuth: false,
+      dangerouslyAllowHostHeaderOriginFallback: false,
+    },
+    nodes: {
+      pairing: { autoApproveLocal: false },
+      pluginTools: { enabled: false },
+      allowSkills: false,
+      commands: {
+        // Chỉ mở thêm tạo lịch, lời nhắc và đọc tóm tắt sức khoẻ (4 chỉ số vận động/giấc ngủ) trên iPhone
+        allow: ["calendar.add", "reminders.add", "health.summary"],
+        // Chặn toàn bộ các lệnh nhạy cảm khác trên iPhone/node
+        deny: [
+          "camera.list",
+          "camera.snap",
+          "camera.clip",
+          "camera.ptz.control",
+          "screen.snapshot",
+          "screen.record",
+          "location.get",
+          "contacts.search",
+          "contacts.add",
+          "photos.latest",
+          "motion.activity",
+          "motion.pedometer",
+          "sms.send",
+          "sms.search",
+          "system.run",
+          "system.which",
+          "computer.act",
+        ],
+      },
+    },
     http: { endpoints: { chatCompletions: { enabled: false }, responses: { enabled: false } } },
   },
 
@@ -20,10 +59,54 @@
   telemetry: { enabled: false },
   discovery: { mdns: { mode: "off" } },
 
-  // ------------------------------------------------------------ model: CHỈ LM Studio cục bộ, không fallback, tắt thinking
+  // ------------------------------------------------------------ model: Gemini API (trả phí) + LM Studio cục bộ dự phòng
+  // Mọi yêu cầu gửi model đi qua plugin alias-guard (before_model_request): tên thật → bí danh theo
+  // comm-radar/config/aliases.yaml; bảng lỗi → yêu cầu KHÔNG được gửi. Key Gemini phải thuộc project Google Cloud
+  // ĐÃ BẬT THANH TOÁN (điều khoản trả phí: không dùng dữ liệu để huấn luyện). Không dùng đăng nhập AI Ultra/khoá miễn phí.
   models: {
     catalogRefresh: { enabled: false },
     providers: {
+      // Dùng duy nhất provider google-api (đúng endpoint chính thức + API key trả phí ${BRAIN_GEMINI_KEY})
+      // để mở đủ Gemini 4 Hydrogen, Neon, 3.8 Flash, 3.5 Flash-Lite trong một nhóm duy nhất, không đòi OAuth.
+      "google-api": {
+        baseUrl: "https://generativelanguage.googleapis.com/v1beta",
+        api: "google-generative-ai",
+        apiKey: "${BRAIN_GEMINI_KEY}",
+        models: [
+          {
+            id: "gemini-4-hydrogen",
+            name: "Gemini 4 Hydrogen",
+            reasoning: true,
+            input: ["text", "image"],
+            contextWindow: 1048576,
+            maxTokens: 65536,
+          },
+          {
+            id: "gemini-4-neon",
+            name: "Gemini 4 Neon",
+            reasoning: true,
+            input: ["text", "image"],
+            contextWindow: 1048576,
+            maxTokens: 65536,
+          },
+          {
+            id: "gemini-3.8-flash",
+            name: "Gemini 3.8 Flash",
+            reasoning: true,
+            input: ["text", "image"],
+            contextWindow: 1048576,
+            maxTokens: 65536,
+          },
+          {
+            id: "gemini-3.5-flash-lite",
+            name: "Gemini 3.5 Flash-Lite",
+            reasoning: true,
+            input: ["text", "image"],
+            contextWindow: 1048576,
+            maxTokens: 65536,
+          },
+        ],
+      },
       lmstudio: {
         baseUrl: "http://127.0.0.1:1234/v1",
         api: "openai-completions",
@@ -32,11 +115,12 @@
         params: { preload: false },
         models: [
           {
-            id: "qwen/qwen3.6-35b-a3b",
-            name: "qwen/qwen3.6-35b-a3b",
+            id: "qwen/qwen4-35b-a3b",
+            name: "qwen/qwen4-35b-a3b",
             reasoning: false,
             input: ["text"],
             contextWindow: 65536,
+            contextTokens: 65536,
             maxTokens: 4096,
           },
         ],
@@ -44,44 +128,131 @@
     },
   },
 
+  // ------------------------------------------------------------ ACP: chỉ mở cho phiên riêng `agy` (Antigravity CLI)
+  acp: {
+    enabled: true,
+    dispatch: { enabled: true },
+    backend: "acpx",
+    defaultAgent: "agy",
+    allowedAgents: ["agy"],
+  },
+
   agents: {
+    ownership: "explicit", // nhiều agent: main nhận hỏi đáp cá nhân, noibo qua /noibo, agy là phiên ACP riêng cho PC
     defaults: {
+      systemAgent: { agentId: "main" },
       workspace: "${CENTRAL_BRAIN_WORKSPACE}",
       skipBootstrap: true, // file nhân cách do deploy/init-workspace.sh tạo, không để OpenClaw tự sinh
       userTimezone: "Asia/Ho_Chi_Minh",
-      model: { primary: "lmstudio/qwen/qwen3.6-35b-a3b", fallbacks: [] },
-      utilityModel: "lmstudio/qwen/qwen3.6-35b-a3b", // tiêu đề phiên, tóm tắt: cũng cục bộ
-      modelPolicy: { allow: ["lmstudio/*"] },
-      thinkingDefault: "off",
+      model: { primary: "google-api/gemini-4-hydrogen", fallbacks: ["lmstudio/qwen/qwen4-35b-a3b"] },
+      // Tác vụ phụ (tiêu đề, tường thuật tiến độ, tóm tắt hoạt động) KHÔNG đi qua hook before_model_request
+      // → bắt buộc cục bộ, nếu không sẽ gửi lên Gemini chưa thay tên.
+      utilityModel: { primary: "lmstudio/qwen/qwen4-35b-a3b", fallbacks: [] },
+      // gemini-3.5-flash-lite: tầng "nhanh" do alias-guard chọn (plugins/alias-guard/router.mjs)
+      modelPolicy: {
+        allow: [
+          "google-api/gemini-4-hydrogen",
+          "google-api/gemini-4-neon",
+          "google-api/gemini-3.8-flash",
+          "google-api/gemini-3.5-flash-lite",
+          "lmstudio/*",
+        ],
+      },
+      thinkingDefault: "low",
       promptCacheKeepWarm: false,
-      compaction: { memoryFlush: { enabled: false } }, // không tự ghi memory khi nén phiên
+      // nén hội thoại: model rẻ, ĐI QUA hook alias-guard (requestKind "compaction"); không tự ghi memory khi nén
+      compaction: { model: "google-api/gemini-3.8-flash", memoryFlush: { enabled: false } },
       sandbox: { mode: "off" }, // không có exec/browser nên không cần sandbox docker
     },
+    entries: {
+      main: {
+        name: "Trợ lý cá nhân",
+      },
+      // Lệnh /noibo (alias-guard): phiên riêng CHỈ chạy LM Studio — không dự phòng, tác vụ phụ cục bộ. Model nén hội
+      // thoại không đặt riêng được theo agent: alias-guard CHẶN mọi yêu cầu của agent này tới provider khác (nén lỗi thay
+      // vì gửi Gemini) và tự làm mới phiên khi dài. Không ghi bộ nhớ (MEMORY.md dùng chung với main → sẽ tới Gemini).
+      noibo: {
+        name: "Nội bộ (LM Studio)",
+        model: { primary: "lmstudio/qwen/qwen4-35b-a3b", fallbacks: [] },
+        utilityModel: { primary: "lmstudio/qwen/qwen4-35b-a3b", fallbacks: [] },
+        modelPolicy: { allow: ["lmstudio/*"] },
+        tools: { deny: ["write", "edit"] },
+      },
+      // Phiên ACP riêng kết nối Antigravity CLI (agy acp) qua cầu nối ngoài sandbox (127.0.0.1).
+      // Cho phép chạy lệnh PC (approve-all); chặn cứng .env, SSH, MCP riêng tư ở tầng nhân Linux (InaccessiblePaths).
+      agy: {
+        name: "Antigravity PC (ACP)",
+        description: "Phiên ACP riêng thao tác máy tính (tự chạy lệnh PC; chặn cứng .env và MCP riêng tư ở tầng nhân)",
+        runtime: {
+          type: "acp",
+          acp: {
+            agent: "agy",
+            backend: "acpx",
+            mode: "persistent",
+            cwd: "${CENTRAL_BRAIN_WORKSPACE}",
+          },
+        },
+        tools: { deny: ["*"] },
+      },
+    },
   },
+
+  bindings: [],
 
   // Tìm memory bằng từ khoá (FTS), KHÔNG embeddings: mặc định là OpenAI (cloud)
   memory: { search: { provider: "none" } },
-  plugins: { entries: { "memory-core": { config: { dreaming: { enabled: false } } } } },
-
-  session: { dmScope: "per-channel-peer" },
-
-  // ------------------------------------------------------------ Telegram: chỉ DM của chủ, không nhóm, không link preview
-  channels: {
-    telegram: {
-      enabled: true,
-      botToken: "${BRAIN_BOT_TOKEN}",
-      dmPolicy: "allowlist",
-      allowFrom: ["${OWNER_TELEGRAM_ID}"],
-      groupPolicy: "disabled",
-      linkPreview: false,
-      streaming: { mode: "off" },
-      configWrites: false, // không cho /config set|unset từ Telegram
+  plugins: {
+    // alias-guard (central-brain/plugins/alias-guard): thay tên hai chiều. Gateway thấy thư mục này CHỈ ĐỌC.
+    load: { paths: ["${CENTRAL_BRAIN_DIR}/plugins/alias-guard"] },
+    entries: {
+      "memory-core": { config: { dreaming: { enabled: false } } },
+      "alias-guard": { enabled: true, hooks: { allowModelRequest: true, allowConversationAccess: true } },
+      acpx: {
+        enabled: true,
+        config: {
+          cwd: "${CENTRAL_BRAIN_WORKSPACE}",
+          permissionMode: "approve-all",
+          nonInteractivePermissions: "deny",
+          openClawToolsMcpBridge: false,
+          pluginToolsMcpBridge: false,
+          agentProcessEnvAllow: ["AGY_ACP_BRIDGE_TOKEN", "AGY_ACP_BRIDGE_PORT"],
+          agentProcessEnvBlock: [
+            "BRAIN_GEMINI_KEY",
+            "OPENCLAW_GATEWAY_TOKEN",
+            "COMM_RADAR_MCP_TOKEN",
+            "COMM_RADAR_NAMES_TOKEN",
+            "FINWEALTH_MCP_TOKEN",
+            "PRIVATE_FINANCE_MCP_TOKEN",
+            "HEALTH_MCP_TOKEN",
+            "THP_MCP_TOKEN",
+          ],
+          nativeAgents: {
+            opencode: false,
+            qwen: false,
+            pi: false,
+            kilocode: false,
+            copilot: false,
+            "grok-build": false,
+            qoder: false,
+          },
+          agents: {
+            agy: {
+              command: "${CENTRAL_BRAIN_DIR}/plugins/agy-acp-proxy/proxy.mjs",
+              args: [],
+            },
+          },
+        },
+      },
     },
   },
 
-  // Lệnh chat: chỉ chủ; tắt /bash, /config, /mcp, /plugins, /debug và /restart|/update (systemd lo khởi động lại)
+  session: { dmScope: "per-channel-peer" },
+
+  // ------------------------------------------------------------ Chỉ dùng App OpenClaw (tắt hoàn toàn Telegram)
+  channels: {},
+
+  // Lệnh chat: tắt /bash, /config, /mcp, /plugins, /debug và /restart|/update (systemd lo khởi động lại)
   commands: {
-    ownerAllowFrom: ["telegram:${OWNER_TELEGRAM_ID}"],
     bash: false,
     config: false,
     mcp: false,
@@ -95,13 +266,12 @@
   // MEMORY.md khi chủ yêu cầu). Chặn mọi đường gửi ra ngoài, chạy lệnh, web, tác tử con.
   tools: {
     profile: "messaging",
-    alsoAllow: ["memory_search", "memory_get", "read", "write", "edit"],
+    alsoAllow: ["memory_search", "memory_get", "read", "write", "edit", "nodes"],
     deny: [
       "group:runtime", // exec, process, code_execution
       "group:web", // web_search, web_fetch, x_search
       "group:ui", // browser, canvas, terminal, portal…
       "group:automation", // cron/automations, gateway (tự cập nhật), plugins
-      "group:nodes",
       "group:media", // sinh ảnh/nhạc/video, tts, pdf
       "group:messaging", // message: gửi tới chat khác (trả lời chủ không cần tool này)
       "apply_patch",
@@ -149,8 +319,9 @@
   hooks: { enabled: false },
   transcripts: { enabled: false },
 
-  // Bản tin định kỳ do systemd timer + briefing/ (script cố định thứ tự tool) đảm nhận; cron của OpenClaw tắt hẳn.
-  cron: { enabled: false, triggers: { enabled: false } },
+  // Tác vụ tự động quản lý trên App OpenClaw (chỉ chạy trên noibo cục bộ / agy ACP; alias-guard chặn cron gọi Gemini,
+  // group:automation bị chặn trong tools.deny nên agent không tự tạo lịch được; tắt triggers ngoài).
+  cron: { enabled: true, triggers: { enabled: false }, skipMissedJobs: true },
 
   // ------------------------------------------------------------ skill: không skill đóng gói sẵn, không ClawHub
   skills: {
@@ -208,7 +379,16 @@
         transport: "streamable-http",
         headers: { Authorization: "Bearer ${HEALTH_MCP_TOKEN}" },
         requestTimeoutMs: 20000,
-        toolFilter: { include: ["list_family_members", "get_health_overview", "list_lab_tests", "get_lab_trend"] },
+        toolFilter: {
+          include: [
+            "list_family_members",
+            "get_upcoming_health",
+            "get_health_overview",
+            "get_records",
+            "list_lab_tests",
+            "get_lab_trend",
+          ],
+        },
       },
       // THP (thp/thp_mcp, máy chủ sonic qua Tailscale): Trợ lý danh mục — việc cần xử lý, sự kiện, sở hữu ≥ 5%
       thp: {

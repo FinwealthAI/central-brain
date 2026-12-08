@@ -1,0 +1,8 @@
+{
+  "id": "alias-guard",
+  "name": "Alias guard",
+  "description": "central-brain: tên thật → bí danh trước khi gửi model; bí danh → tên khi trả lời chủ",
+  "categories": ["other"],
+  "activation": { "onStartup": true },
+  "configSchema": { "type": "object", "additionalProperties": false }
+}

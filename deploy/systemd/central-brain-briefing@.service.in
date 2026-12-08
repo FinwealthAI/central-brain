@@ -11,7 +11,7 @@ User=@USER@
 Group=@GROUP@
 WorkingDirectory=@DIR@
 EnvironmentFile=@DIR@/.env
-Environment=CENTRAL_BRAIN_DIR=@DIR@
+Environment=CENTRAL_BRAIN_DIR=@DIR@ CENTRAL_BRAIN_ALIASES=@ALIASES@
 ExecStart=@DIR@/briefing/.venv/bin/python -I -m brain_briefing %i
 TimeoutStartSec=20min
 MemoryDenyWriteExecute=yes
@@ -19,7 +19,7 @@ NoNewPrivileges=yes
 ProtectSystem=strict
 # /home ẩn (tmpfs); bản tin chỉ cần mã briefing + đọc lịch sử workspace (tổng kết tuần), tất cả chỉ đọc
 ProtectHome=tmpfs
-BindReadOnlyPaths=@DIR@/briefing @DIR@/data/workspace @DIR@/data/workspace.git
+BindReadOnlyPaths=@DIR@/briefing @DIR@/data/workspace @DIR@/data/workspace.git @ALIASES_DIR@
 PrivateTmp=yes
 PrivateDevices=yes
 ProtectKernelTunables=yes

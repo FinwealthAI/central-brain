@@ -1,0 +1,8 @@
+{
+  "name": "central-brain-alias-guard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "openclaw": { "extensions": ["./index.mjs"] },
+  "scripts": { "test": "node --test" }
+}

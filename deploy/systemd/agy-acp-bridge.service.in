@@ -1,0 +1,50 @@
+# Cầu nối ACP cho Antigravity CLI (agy acp) — tách riêng khỏi central-brain-gateway.service.
+# KHÔNG dùng tiền tố central-brain- nên không bị chặn mạng ra ngoài (agy cần gọi dịch vụ Antigravity / thao tác PC),
+# NHƯNG chặn cứng mọi file .env, khoá SSH và dữ liệu tài chính/sức khoẻ/MCP nhạy cảm bằng InaccessiblePaths=.
+[Unit]
+Description=Antigravity CLI ACP bridge cho central-brain (127.0.0.1)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@USER@
+Group=@GROUP@
+WorkingDirectory=@WORKSPACE_PARENT@
+# CHỈ nạp file token riêng của cầu nối (data/agy-acp.env), TUYỆT ĐỐI không nạp central-brain/.env
+EnvironmentFile=@DIR@/data/agy-acp.env
+Environment=AGY_ACP_CWD=@WORKSPACE_PARENT@
+Environment=AGY_ACP_BIN=@AGY_BIN@
+Environment="AGY_ACP_ARGS=acp --stdio --disable-telemetry --include-default-customizations=false"
+ExecStart=@NODE@ @DIR@/deploy/agy-acp-bridge.mjs
+Restart=on-failure
+RestartSec=10
+
+# Chặn ở tầng nhân Linux (mount namespace): agy acp và mọi lệnh con KHÔNG THỂ đọc các file/thư mục nhạy cảm sau
+InaccessiblePaths=-@USER_HOME@/.ssh
+InaccessiblePaths=-@USER_HOME@/.gnupg
+InaccessiblePaths=-@USER_HOME@/.gemini/antigravity
+InaccessiblePaths=-@USER_HOME@/.gemini/antigravity-backup
+InaccessiblePaths=-@USER_HOME@/.gemini/antigravity-ide
+InaccessiblePaths=-@USER_HOME@/.gemini/config/mcp_config.json
+InaccessiblePaths=-@USER_HOME@/.gemini/config/plugins
+InaccessiblePaths=-@WORKSPACE_PARENT@/id_ed25519
+InaccessiblePaths=-@DIR@/.env
+InaccessiblePaths=-@DIR@/data
+InaccessiblePaths=-@DIR@/persona
+InaccessiblePaths=-@WORKSPACE_PARENT@/comm-radar/.env
+InaccessiblePaths=-@WORKSPACE_PARENT@/comm-radar/config
+InaccessiblePaths=-@WORKSPACE_PARENT@/comm-radar/data
+InaccessiblePaths=-@WORKSPACE_PARENT@/health-finwealth
+InaccessiblePaths=-@WORKSPACE_PARENT@/private_finance
+InaccessiblePaths=-@WORKSPACE_PARENT@/thp
+InaccessiblePaths=-@WORKSPACE_PARENT@/finwealth/.env
+InaccessiblePaths=-@WORKSPACE_PARENT@/bot_stock_trading/acbs_automation/.env
+InaccessiblePaths=-@WORKSPACE_PARENT@/vlc_warehouse/.env
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

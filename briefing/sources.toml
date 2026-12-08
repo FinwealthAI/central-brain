@@ -26,16 +26,16 @@ token_env = "THP_MCP_TOKEN"
 
 # ------------------------------------------------------------------ Bản tin sáng (07:30 hằng ngày)
 [[morning]]
-title = "Việc đến hạn trong 24 giờ"
+title = "Việc đang mở (Zalo/Gmail/Telegram/WhatsApp)"
 server = "comm-radar"
 tool = "list_tasks"
-args = { status = "active", due_within_hours = 24, limit = 20 }
+args = { status = "active", limit = 30 }
 
 [[morning]]
 title = "Việc mới chờ xác nhận"
 server = "comm-radar"
 tool = "get_pending_requests"
-args = { limit = 10 }
+args = { limit = 15 }
 
 [[morning]]
 title = "Tình trạng radar"
@@ -44,29 +44,18 @@ tool = "get_radar_health"
 max_chars = 1500
 
 [[morning]]
-title = "Bản tin sáng Finwealth"
-server = "finwealth"
-tool = "get_finwealth_briefs"
-args = { kinds = ["morning_brief"], limit = 1 }
-
-[[morning]]
-title = "Đánh giá thị trường"
-server = "finwealth"
-tool = "get_market_evaluation"
-args = { trend_days = 5 }
-max_chars = 3000
-
-[[morning]]
-title = "Danh mục"
-server = "finwealth"
-tool = "get_portfolio_overview"
-
-[[morning]]
-title = "Trợ lý danh mục THP (việc cần xử lý, sự kiện 3 ngày tới)"
+title = "Trợ lý danh mục THP (việc cần xử lý, sự kiện 7 ngày tới)"
 server = "thp"
 tool = "get_portfolio_assistant"
-args = { days = 3 }
-max_chars = 3000
+args = { days = 7 }
+max_chars = 3500
+
+[[morning]]
+title = "Sức khoẻ & tiêm chủng sắp tới (14 ngày)"
+server = "health"
+tool = "get_upcoming_health"
+args = { days = 14 }
+max_chars = 3500
 
 [[morning]]
 title = "Khoản sắp đến hạn"

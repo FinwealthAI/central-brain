@@ -56,6 +56,10 @@ class Settings:
     bot_token: str
     owner_id: str
     timezone: str
+    aliases_file: Path | None = None  # bảng bí danh dùng chung (comm-radar/config/aliases.yaml)
+    gateway_url: str = "ws://127.0.0.1:18789"
+    gateway_token: str = ""
+    briefing_session_key: str = "agent:main:main"
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
@@ -82,6 +86,10 @@ class Settings:
             bot_token=env.get("BRAIN_BOT_TOKEN", "").strip(),
             owner_id=env.get("OWNER_TELEGRAM_ID", "").strip(),
             timezone=env.get("BRIEFING_TZ", "").strip() or "Asia/Ho_Chi_Minh",
+            aliases_file=path("CENTRAL_BRAIN_ALIASES", base.parent / "comm-radar" / "config" / "aliases.yaml"),
+            gateway_url=env.get("OPENCLAW_GATEWAY_URL", "").strip() or "ws://127.0.0.1:18789",
+            gateway_token=env.get("OPENCLAW_GATEWAY_TOKEN", "").strip(),
+            briefing_session_key=env.get("BRIEFING_SESSION_KEY", "").strip() or "agent:main:main",
         )
 
 

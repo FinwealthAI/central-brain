@@ -121,7 +121,7 @@ def test_summarize_openai_mode_disables_thinking(monkeypatch):
         return httpx.Response(200, json={"choices": [{"message": {"content": "• Tóm tắt"}}]})
 
     _patch_client(monkeypatch, llm, handler)
-    out = anyio.run(lambda: llm.summarize("http://127.0.0.1:1234", "qwen/qwen3.6-35b-a3b", "sys", "user", api="openai"))
+    out = anyio.run(lambda: llm.summarize("http://127.0.0.1:1234", "qwen/qwen4-35b-a3b", "sys", "user", api="openai"))
     assert out == "• Tóm tắt"
     assert seen["url"] == "http://127.0.0.1:1234/v1/chat/completions"
     assert seen["reasoning_effort"] == "none" and seen["stream"] is False

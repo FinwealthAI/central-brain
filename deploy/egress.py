@@ -1,7 +1,7 @@
 """Sinh drop-in systemd giới hạn mạng cho MỌI unit central-brain-*.service (gateway, bản tin, guard, sao lưu).
 
-Chỉ cho phép: máy này (Ollama, comm-radar, MCP nội bộ), Tailscale, máy chủ DNS, Telegram Bot API, finwealth.vn
-(+ EGRESS_EXTRA). Mọi địa chỉ khác bị kernel chặn (IPAddressDeny=any) — kể cả khi OpenClaw có lỗi/bị lừa gọi ra ngoài.
+Chỉ cho phép: máy này (LM Studio/Ollama, comm-radar, MCP nội bộ), Tailscale, máy chủ DNS, Telegram Bot API, finwealth.vn,
+Gemini API khi có --gemini (+ EGRESS_EXTRA). Mọi địa chỉ khác bị kernel chặn (IPAddressDeny=any) — kể cả khi OpenClaw có lỗi/bị lừa gọi ra ngoài.
 
   python3 -I deploy/egress.py [--hosts finwealth.vn] [--extra 192.168.1.20/32,...] > 10-egress.conf
 
@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import ipaddress
+import json
 import socket
 import sys
 import urllib.request
@@ -26,6 +27,9 @@ TELEGRAM_FALLBACK = [
     "2001:67c:4e8::/48", "2001:b28:f23c::/48", "2001:b28:f23d::/48", "2001:b28:f23f::/48", "2a0a:f280::/32",
 ]
 TAILSCALE = ["100.64.0.0/10", "fd7a:115c:a1e0::/48"]
+# Gemini API: IP đổi liên tục trong dải của Google → dùng danh sách dải IP Google công bố (không gồm IP khách Google Cloud)
+GOOGLE_RANGES_URL = "https://www.gstatic.com/ipranges/goog.json"
+GEMINI_HOST = "generativelanguage.googleapis.com"
 Net = ipaddress.IPv4Network | ipaddress.IPv6Network
 
 
@@ -51,6 +55,25 @@ def telegram_networks(offline: bool) -> tuple[list[Net], str]:
         except (OSError, ValueError):
             pass
     return parse_networks(TELEGRAM_FALLBACK), "danh sách dự phòng trong egress.py"
+
+
+def google_networks(offline: bool) -> tuple[list[Net], str]:
+    """Dải IP Google cho Gemini API. Tải lỗi/bất thường → chỉ IP đang phân giải (hẹp; `make hardening` báo khi đổi)."""
+    resolved = host_networks([GEMINI_HOST])
+    if not offline:
+        try:
+            with urllib.request.urlopen(GOOGLE_RANGES_URL, timeout=15) as resp:  # noqa: S310 — URL cố định https
+                data = json.loads(resp.read(1 << 20).decode("utf-8"))
+            nets = [ipaddress.ip_network(p.get("ipv4Prefix") or p.get("ipv6Prefix"), strict=False)
+                    for p in data.get("prefixes", []) if p.get("ipv4Prefix") or p.get("ipv6Prefix")]
+            # danh sách bị sửa (vd 0.0.0.0/0) sẽ vô hiệu IPAddressDeny → dải quá rộng / không chứa IP Gemini thì bỏ
+            sane = all(n.is_global and n.prefixlen >= (8 if n.version == 4 else 16) for n in nets)
+            covers = all(any(r.subnet_of(n) for n in nets if n.version == r.version) for r in resolved)
+            if sane and len(nets) >= 20 and covers:
+                return sorted(set(nets), key=lambda n: (n.version, n)), GOOGLE_RANGES_URL
+        except (OSError, ValueError, TypeError):
+            pass
+    return resolved, f"IP đang phân giải của {GEMINI_HOST} (không tải được {GOOGLE_RANGES_URL})"
 
 
 def host_networks(hosts: list[str]) -> list[Net]:
@@ -79,7 +102,8 @@ def nameservers(path: Path = Path("/etc/resolv.conf")) -> list[Net]:
     return out
 
 
-def render(telegram: list[Net], source: str, hosts: dict[str, list[Net]], dns: list[Net], extra: list[Net]) -> str:
+def render(telegram: list[Net] | None, source: str, hosts: dict[str, list[Net]], dns: list[Net], extra: list[Net],
+           google: tuple[list[Net], str] | None = None) -> str:
     lines = [
         "# Sinh bởi central-brain/deploy/egress.py lúc " + datetime.now().strftime("%Y-%m-%d %H:%M"),
         "# Áp cho mọi central-brain-*.service. Sửa bằng cách chạy lại deploy/install-units.sh, không sửa tay.",
@@ -91,9 +115,12 @@ def render(telegram: list[Net], source: str, hosts: dict[str, list[Net]], dns: l
     ]
     if dns:
         lines += ["# máy chủ DNS trong /etc/resolv.conf", "IPAddressAllow=" + " ".join(map(str, dns))]
-    lines += [f"# Telegram Bot API ({source})", "IPAddressAllow=" + " ".join(map(str, telegram))]
+    if telegram is not None:
+        lines += [f"# Telegram Bot API ({source})", "IPAddressAllow=" + " ".join(map(str, telegram))]
     for host, nets in hosts.items():
         lines += [f"# {host}", "IPAddressAllow=" + " ".join(map(str, nets))]
+    if google is not None:
+        lines += [f"# Gemini API ({google[1]})", "IPAddressAllow=" + " ".join(map(str, google[0]))]
     if extra:
         lines += ["# EGRESS_EXTRA", "IPAddressAllow=" + " ".join(map(str, extra))]
     return "\n".join(lines) + "\n"
@@ -103,7 +130,9 @@ def main(argv: list[str]) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     p.add_argument("--hosts", default="finwealth.vn", help="tên miền HTTPS được gọi, cách nhau dấu phẩy")
     p.add_argument("--extra", default="", help="dải IP thêm (CIDR), cách nhau dấu phẩy")
-    p.add_argument("--offline", action="store_true", help="không tải danh sách Telegram, dùng bản dự phòng")
+    p.add_argument("--offline", action="store_true", help="không tải danh sách Telegram/Google, dùng bản dự phòng")
+    p.add_argument("--gemini", action="store_true", help="cho phép Gemini API (dải IP Google)")
+    p.add_argument("--telegram", action="store_true", help="cho phép Telegram Bot API (mặc định tắt — chỉ dùng App OpenClaw)")
     args = p.parse_args(argv)
     hosts = [h.strip() for h in args.hosts.split(",") if h.strip()]
     try:
@@ -115,8 +144,9 @@ def main(argv: list[str]) -> int:
         if net.num_addresses > 65536 and not net.is_private:
             print(f"LỖI: --extra {net} quá rộng cho địa chỉ công khai", file=sys.stderr)
             return 2
-    telegram, source = telegram_networks(args.offline)
-    sys.stdout.write(render(telegram, source, {h: host_networks([h]) for h in hosts}, nameservers(), extra))
+    telegram, source = telegram_networks(args.offline) if args.telegram else (None, "")
+    google = google_networks(args.offline) if args.gemini else None
+    sys.stdout.write(render(telegram, source, {h: host_networks([h]) for h in hosts}, nameservers(), extra, google))
     return 0
 
 

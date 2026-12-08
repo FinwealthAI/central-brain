@@ -1,7 +1,7 @@
 # OpenClaw gateway của central-brain. Sinh bởi deploy/install-units.sh — sửa file .in rồi chạy lại, không sửa tay.
 # Mạng ra bị giới hạn bởi central-brain-.service.d/10-egress.conf (deploy/egress.py).
 [Unit]
-Description=central-brain: OpenClaw gateway (Brain Bot, LLM cục bộ)
+Description=central-brain: OpenClaw gateway (Brain Bot, Gemini qua alias-guard, LM Studio dự phòng)
 Documentation=file://@DIR@/HARDENING.md
 After=network-online.target
 Wants=network-online.target
@@ -20,14 +20,16 @@ Environment=OPENCLAW_CONFIG_PATH=@DIR@/config/openclaw.json OPENCLAW_STATE_DIR=@
 Environment=HOME=@DIR@/data/state/home XDG_CACHE_HOME=@DIR@/data/state/home/.cache NODE_ENV=production
 # không tự cập nhật, không thống kê, không mDNS, không cron chạy lệnh trên máy
 Environment=OPENCLAW_NO_AUTO_UPDATE=1 DO_NOT_TRACK=1 CLAWHUB_DISABLE_TELEMETRY=1 OPENCLAW_DISABLE_BONJOUR=1
-Environment=OPENCLAW_SKIP_CRON=1 OPENCLAW_DISABLE_CRON_HOST_EXECUTION=1
+Environment=OPENCLAW_DISABLE_CRON_HOST_EXECUTION=1
+# plugin alias-guard: bảng bí danh (thư mục gắn chỉ đọc bên dưới) + nơi tìm thư viện yaml của OpenClaw
+Environment=CENTRAL_BRAIN_ALIASES=@ALIASES@ OPENCLAW_ENTRY=@OPENCLAW@/openclaw.mjs
 ExecStart=@NODE@ @OPENCLAW@/openclaw.mjs gateway run
 Restart=on-failure
 RestartSec=15
 # /home ẩn hẳn (tmpfs rỗng), chỉ gắn lại đúng thứ gateway cần. KHÔNG thấy: .env, persona/, data/workspace.git,
 # data/guard, khoá SSH/age/gpg, dự án khác (comm-radar/.env…). Node/OpenClaw cài trong /home vẫn chạy được nhờ gắn lại.
 ProtectHome=tmpfs
-BindReadOnlyPaths=@DIR@/config @DIR@/skills @OPENCLAW@ @NODE_ROOT@
+BindReadOnlyPaths=@DIR@/config @DIR@/skills @DIR@/plugins @ALIASES_DIR@ @OPENCLAW@ @NODE_ROOT@
 BindPaths=@DIR@/data/state @DIR@/data/workspace
 ReadWritePaths=@DIR@/data/state @DIR@/data/workspace
 # đếm byte vào/ra: systemctl status central-brain-gateway → "IP: … in, … out"

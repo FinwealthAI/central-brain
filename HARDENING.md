@@ -1,22 +1,69 @@
 # central-brain — khoá chặt OpenClaw
 
-Tài liệu cho chủ (vận hành trên tinphan-pc). Mục tiêu: một trợ lý riêng chỉ MỘT người dùng được, chạy LLM trên máy,
-không gửi dữ liệu đi đâu ngoài các điểm đã liệt kê, và không bị dữ liệu bên ngoài điều khiển.
+Tài liệu cho chủ (vận hành trên tinphan-pc). Mục tiêu: một trợ lý riêng chỉ MỘT người dùng được, không gửi dữ liệu
+đi đâu ngoài các điểm đã liệt kê (Gemini API chỉ nhận dữ liệu ĐÃ THAY BÍ DANH — mục 1b), và không bị dữ liệu bên ngoài
+điều khiển.
 Kiểm tra toàn bộ bằng `make hardening` (deploy/hardening_check.py), thử chặn mạng bằng `make egress-test`.
 
 ## 1. Mối đe doạ và cách chặn
 
 | # | Mối đe doạ | Chặn bằng | Kiểm bằng |
 |---|---|---|---|
-| 1 | Dữ liệu rời máy qua API đám mây | Chỉ provider `ollama` ở 127.0.0.1, không model dự phòng, `modelPolicy.allow=["ollama/*"]`; tắt tìm bộ nhớ bằng embeddings ngoài; kernel chặn mọi IP ngoài danh sách (IPAddressDeny=any) | hardening_check, `make egress-test` |
+| 1 | Dữ liệu rời máy qua API đám mây | Chỉ hai provider: LM Studio/Ollama ở máy/mạng riêng + Gemini API (khoá project TRẢ PHÍ, đúng `generativelanguage.googleapis.com`). Mọi yêu cầu tới model đi qua plugin **alias-guard** (mục 1b): tên thật → bí danh, bảng lỗi = KHÔNG gửi. Tác vụ phụ không qua hook (`utilityModel`) bắt buộc cục bộ; dự phòng chỉ cục bộ; `modelPolicy.allow` liệt kê từng model Gemini; không đăng nhập OAuth (AI Ultra = điều khoản miễn phí); tắt tìm bộ nhớ bằng embeddings ngoài; kernel chặn mọi IP ngoài danh sách (IPAddressDeny=any, Gemini = dải IP Google) | hardening_check, `make egress-test`, mục 1b |
 | 2 | OpenClaw "gọi về nhà" | Tắt kiểm tra/tự cập nhật, telemetry, tải danh mục model, mDNS (cấu hình + biến môi trường trong unit); không ClawHub, không skill có sẵn | hardening_check (cấu hình + Environment của unit) |
 | 3 | Người lạ nhắn bot / kéo bot vào nhóm | `dmPolicy=allowlist` đúng một id, `groupPolicy=disabled`; lệnh /bash /config /mcp /plugins /debug /restart tắt | hardening_check, thử T4–T5 |
 | 4 | Prompt injection từ dữ liệu MCP (tin nhắn người khác, tin tức) | Agent KHÔNG có tool ghi/gửi/chạy lệnh/duyệt web; MCP chỉ cấp token CHỈ ĐỌC (server không đăng ký tool ghi) + `tools.deny` chặn tool MCP có động từ ghi; `make tokens` từ chối mọi tool không gắn `readOnlyHint=true`; AGENTS.md dặn coi dữ liệu là dữ liệu | `make tokens`, thử T6–T8 |
 | 5 | Đầu độc bộ nhớ / sửa nhân cách / cài skill để "sống dai" | guard (mục 3): khôi phục file nhân cách, cách ly skill và file lạ, báo NGAY mọi thay đổi bộ nhớ, giữ lịch sử ngoài tầm agent | thử T8–T10, mục 🧠 trong tổng kết tuần |
-| 6 | Lộ cổng gateway | Chỉ nghe 127.0.0.1:18789, bắt token, tắt Control UI và API HTTP, không Tailscale serve | hardening_check (`ss`), thử T3 |
+| 6 | Lộ cổng gateway | Chỉ nghe 127.0.0.1:18789, bắt token + xác thực thiết bị, tắt API HTTP; Control UI chỉ mở cho origin Tailscale (`*.ts.net`, `embedSandbox=strict`, không tải favicon/URL ngoài, `config/` chỉ đọc) | hardening_check (`ss`), thử T3 |
 | 7 | Chuỗi cung ứng | Build từ mã nguồn, ghim tag `v2026.12.1` + commit `6a27c358…`, khoá phiên bản pnpm (`--frozen-lockfile`), không tự cập nhật | hardening_check (commit + sạch) |
 | 8 | Lộ bí mật | `.env` 600, cấu hình chỉ chứa `${VAR}`, sao lưu mã hoá (bản trần chỉ trong RAM), Brain Bot khác Radar Bot | hardening_check |
-| 9 | Tiến trình bị chiếm | systemd: user thường, NoNewPrivileges, ProtectSystem=strict, **ProtectHome=tmpfs** (cả /home biến mất; gateway chỉ thấy lại config/, skills/, mã OpenClaw, thư mục Node — chỉ đọc — và data/state, data/workspace; KHÔNG thấy .env, persona/, lịch sử git, khoá SSH/age/gpg, dự án khác), không capability, seccomp @system-service, không namespace; biến proxy/TLS/Python bị cấm trong .env, client Python bỏ qua biến proxy | hardening_check (`systemctl show`, kể cả BindPaths) |
+| 9 | Tiến trình bị chiếm | systemd: user thường, NoNewPrivileges, ProtectSystem=strict, **ProtectHome=tmpfs** (cả /home biến mất; gateway chỉ thấy lại config/, skills/, plugins/, comm-radar/config/ (bảng bí danh), mã OpenClaw, thư mục Node — chỉ đọc — và data/state, data/workspace; KHÔNG thấy .env, persona/, lịch sử git, khoá SSH/age/gpg, dự án khác), không capability, seccomp @system-service, không namespace; biến proxy/TLS/Python bị cấm trong .env, client Python bỏ qua biến proxy | hardening_check (`systemctl show`, kể cả BindPaths) |
+
+## 1b. Gemini + bí danh (alias-guard)
+
+Dữ liệu tới Gemini đã qua HAI lớp:
+
+1. **Nguồn MCP tự ẩn danh**: health/ví dùng bí danh quan hệ (Vợ, Chồng, Ông nội…); comm-radar thay tên/SĐT/email/
+   số giấy tờ/số tài khoản bằng bí danh và LLM CỤC BỘ dò tên còn sót (`comm-radar/core/comm_radar/pseudonym.py`,
+   chưa dò xong → không trả bản gốc). THP giữ nguyên (chủ chấp nhận: số liệu theo thời điểm).
+2. **alias-guard** (`plugins/alias-guard`, hook `before_model_request`): thay tên thật → bí danh trong TOÀN BỘ yêu cầu
+   (câu chủ gõ, lịch sử, persona, MEMORY.md, kết quả tool, nén hội thoại) theo bảng `comm-radar/config/aliases.yaml`.
+   Bảng thiếu/lỗi → hook ném lỗi → OpenClaw KHÔNG gửi. Trả lời về Telegram: hook `message_sending` đổi bí danh → tên.
+   Cùng hook che **tên tài khoản Linux và tên máy** (OpenClaw tự chèn đường dẫn `/home/<tài khoản>/…`, `host=…` vào
+   system prompt) thành `owner`/`host`; hook `before_tool_call` đổi `/home/owner` về đường dẫn thật khi model gọi
+   read/write. Tên đầy đủ của chủ (vd "Tín Phan") phải có trong bảng — chỉ "Tín" thì "Phan" vẫn lọt.
+   Bản tin (briefing) làm tương tự trước khi gửi.
+
+Chia tầng model (alias-guard, `plugins/alias-guard/router.mjs`, hook `before_model_resolve`):
+
+| Tầng | Model | Khi nào |
+|---|---|---|
+| nhanh | `gemini-3.5-flash-lite` (dự phòng: model chính → LM Studio) | `/nhanh`, hoặc phân loại "nhanh" với độ chắc ≥ 0,7 |
+| mặc định | `gemini-4-hydrogen`, suy luận `low` | không lệnh, phân loại không chắc, lỗi/chậm > 1,5 s |
+| suy luận | `gemini-4-hydrogen`, `thinking_level: high` | `/suyluan`, hoặc phân loại "suyluan" ≥ 0,7 |
+| nội bộ | LM Studio, agent `noibo`, phiên riêng | `/noibo <câu hỏi>` (`/noibo moi` = xoá phiên) |
+
+- Phân loại: alias-guard tự gọi Decisions API (`gemini-decision-1`, ~0,4 s, $0,10/1M token vào) trên câu hỏi ĐÃ thay
+  bí danh (ghi vào file audit với `kind: "decision"`). KHÔNG bật `decisionModel`/`decisionAssistance` của OpenClaw:
+  hai tính năng đó gửi ngữ cảnh không qua alias-guard (hardening_check chặn).
+- Agent `noibo`: model + tác vụ phụ chỉ cục bộ, không dự phòng, `modelPolicy` chỉ `lmstudio/*`, không `write`/`edit`
+  (MEMORY.md dùng chung với main). Model nén hội thoại KHÔNG đặt riêng được theo agent → alias-guard ném lỗi với MỌI yêu
+  cầu của agent này tới provider khác (phiên quá dài thì lượt lỗi thay vì gửi Gemini: `/noibo moi`).
+- Hai agent → `agents.ownership: "explicit"`, `systemAgent` = main, `bindings`: mọi tin Telegram vào main.
+
+Giới hạn cần biết:
+- Chỉ tên CÓ TRONG BẢNG (và SĐT/email/số giấy tờ/số tài khoản theo mẫu) được thay ở lớp 2. Tên lạ chủ tự gõ vào chat
+  sẽ tới Gemini nguyên văn: thêm người hay nhắc tới vào bảng.
+- Nội dung (số tiền, chỉ số sức khoẻ, việc cần làm) vẫn tới Gemini — chỉ danh tính được che.
+- Tác vụ phụ của OpenClaw (tiêu đề, tường thuật, tóm tắt hoạt động) KHÔNG qua hook → `utilityModel` phải cục bộ
+  (hardening_check bắt buộc).
+
+Kiểm tra dữ liệu thật sẽ gửi (nên làm sau mỗi lần sửa persona/bảng/nguồn MCP):
+`briefing/.venv/bin/python -I deploy/privacy_audit.py <payload.jsonl> [--words tên-khác.txt]` trên file do alias-guard
+ghi khi đặt `CENTRAL_BRAIN_PAYLOAD_AUDIT` (chỉ dùng tạm; `make hardening` báo ✗ nếu còn bật). Script tìm tên trong bảng,
+tên tài khoản/tên máy, SĐT, email, số giấy tờ/tài khoản; `--words`: mỗi dòng một tên CHƯA có trong bảng (người thân,
+khách) để chắc nó không tới model. Cách ghi mà không đụng dịch vụ đang chạy: `openclaw agent --local --model
+lmstudio/…` với `OPENCLAW_STATE_DIR` tạm, cùng biến môi trường như unit gateway + `CENTRAL_BRAIN_PAYLOAD_AUDIT`.
 
 ## 2. Agent làm được gì (sau khi lọc)
 

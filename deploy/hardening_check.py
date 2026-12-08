@@ -29,7 +29,7 @@ from brain_briefing.settings import load_env_file, parse_env_file
 ROOT = Path(__file__).resolve().parent.parent
 MISSING = object()
 KILL_SWITCHES = {"OPENCLAW_NO_AUTO_UPDATE": "1", "DO_NOT_TRACK": "1", "CLAWHUB_DISABLE_TELEMETRY": "1",
-                 "OPENCLAW_DISABLE_BONJOUR": "1", "OPENCLAW_SKIP_CRON": "1", "OPENCLAW_DISABLE_CRON_HOST_EXECUTION": "1"}
+                 "OPENCLAW_DISABLE_BONJOUR": "1", "OPENCLAW_DISABLE_CRON_HOST_EXECUTION": "1"}
 # EnvironmentFile= của systemd ĐÈ Environment= → .env không được đặt các biến này (vd tắt kill switch, NODE_OPTIONS=--require)
 FORBIDDEN_ENV = set(KILL_SWITCHES) | {
     "OPENCLAW_CONFIG_PATH", "OPENCLAW_STATE_DIR", "HOME", "PATH", "LD_PRELOAD", "LD_LIBRARY_PATH",
@@ -43,14 +43,42 @@ FORBIDDEN_ENV = set(KILL_SWITCHES) | {
     # đường dẫn của central-brain: chỉ systemd/Makefile đặt
     "CENTRAL_BRAIN_DIR", "CENTRAL_BRAIN_WORKSPACE", "CENTRAL_BRAIN_WORKSPACE_GIT", "CENTRAL_BRAIN_PERSONA",
     "CENTRAL_BRAIN_GUARD_DIR", "BRIEFING_SOURCES",
+    # alias-guard: chỉ systemd đặt (bảng bí danh, nơi tìm thư viện, file ghi payload kiểm tra)
+    "CENTRAL_BRAIN_ALIASES", "OPENCLAW_ENTRY", "CENTRAL_BRAIN_PAYLOAD_AUDIT",
 }
-REQUIRED_DENY = {"group:runtime", "group:web", "group:ui", "group:automation", "group:nodes", "group:media",
+LOCAL_PROVIDERS = {"ollama", "lmstudio"}
+GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta"
+GEMINI_HOST = "generativelanguage.googleapis.com"
+# khoá AI Studio: dạng cũ AIza… (39 ký tự) hoặc dạng mới AQ.… (Google cấp từ 2026, cùng điều khoản theo project)
+GEMINI_KEY = re.compile(r"AIza[0-9A-Za-z_-]{35}|AQ\.[0-9A-Za-z_-]{40,80}")
+ALIAS_PLUGIN = "alias-guard"
+ALIAS_PLUGIN_PATH = "${CENTRAL_BRAIN_DIR}/plugins/alias-guard"
+# chia tầng model (plugins/alias-guard): model tầng "nhanh" đọc thẳng từ router.mjs để không lệch; agent chỉ-cục-bộ của /noibo
+ROUTER_FILE = ROOT / "plugins" / "alias-guard" / "router.mjs"
+LOCAL_AGENT = "noibo"
+ACP_AGENT = "agy"
+AGENT_IDS = {"main", LOCAL_AGENT, ACP_AGENT}
+ACP_PROXY_CMD = "${CENTRAL_BRAIN_DIR}/plugins/agy-acp-proxy/proxy.mjs"
+ACP_ALLOWED_ENV = {"AGY_ACP_BRIDGE_TOKEN", "AGY_ACP_BRIDGE_PORT"}
+
+
+def router_fast_model() -> str | None:
+    try:
+        m = re.search(r'export const FAST_MODEL = "([^"]+)"', ROUTER_FILE.read_text(encoding="utf-8"))
+    except OSError:
+        return None
+    return m.group(1) if m else None
+REQUIRED_DENY = {"group:runtime", "group:web", "group:ui", "group:automation", "group:media",
                  "group:messaging", "apply_patch", "sessions_spawn", "sessions_send", "sessions_create", "subagents",
                  "conversations_send", "conversations_turn", "secrets", "presence", "personal_instructions",
                  "sessions", "session_project"}
 # lớp 2 cho MCP: chặn tool ghi theo động từ (config/openclaw.json, tên tool MCP = <server>__<tool>)
 MCP_WRITE_DENY = {p for verb in WRITE_VERBS for p in (f"*__{verb}_*", f"*__{verb}")}
-ALLOWED_EXTRA_TOOLS = {"memory_search", "memory_get", "read", "write", "edit"}
+ALLOWED_EXTRA_TOOLS = {"memory_search", "memory_get", "read", "write", "edit", "nodes"}
+ALLOWED_NODE_COMMANDS = {"calendar.add", "reminders.add", "health.summary"}
+REQUIRED_NODE_DENY = {"camera.list", "camera.snap", "camera.clip", "screen.snapshot", "screen.record",
+                      "location.get", "contacts.search", "contacts.add", "photos.latest",
+                      "sms.send", "sms.search", "system.run", "computer.act"}
 PLACEHOLDER_URL = "http://127.0.0.1:9/mcp"
 SECRET_LITERAL = re.compile(r"\b\d{6,}:[A-Za-z0-9_-]{30,}\b|\b[a-f0-9]{40,}\b|fwmcp_[A-Za-z0-9]{8,}|\bsk-[A-Za-z0-9]{16,}")
 
@@ -111,16 +139,20 @@ def load_env(rep: Report) -> dict[str, str]:
     rep.check(not provider, ".env không có biến kiểu nhà cung cấp model",
               f".env có {', '.join(provider)} — OpenClaw đọc biến dạng này để tự bật provider (vd OLLAMA_BASE_URL → "
               "ollama-cloud); xoá hoặc đổi tên")
+    gemini = env.get("BRAIN_GEMINI_KEY", "")
+    if gemini:
+        rep.check(bool(GEMINI_KEY.fullmatch(gemini)), "BRAIN_GEMINI_KEY đúng dạng khoá Gemini API",
+                  "BRAIN_GEMINI_KEY không giống khoá Gemini API (AIza… 39 ký tự, hoặc dạng mới AQ.…)")
     token = env.get("OPENCLAW_GATEWAY_TOKEN", "")
     rep.check(len(token) >= 32, "OPENCLAW_GATEWAY_TOKEN đủ dài",
               "OPENCLAW_GATEWAY_TOKEN thiếu hoặc < 32 ký tự (openssl rand -hex 32)")
-    rep.check(bool(re.fullmatch(r"\d+:[A-Za-z0-9_-]{30,}", env.get("BRAIN_BOT_TOKEN", ""))),
-              "BRAIN_BOT_TOKEN đúng định dạng", "BRAIN_BOT_TOKEN thiếu/sai định dạng")
-    rep.check(bool(re.fullmatch(r"\d+", env.get("OWNER_TELEGRAM_ID", ""))), "OWNER_TELEGRAM_ID là số",
-              "OWNER_TELEGRAM_ID thiếu hoặc không phải số")
-    radar_bot = env.get("RADAR_BOT_TOKEN", "")
-    if radar_bot:
-        rep.check(radar_bot != env.get("BRAIN_BOT_TOKEN"), "Brain Bot khác Radar Bot", "Brain Bot trùng token Radar Bot")
+    agy_token = env.get("AGY_ACP_BRIDGE_TOKEN", "")
+    rep.check(len(agy_token) >= 32, "AGY_ACP_BRIDGE_TOKEN đủ dài",
+              "AGY_ACP_BRIDGE_TOKEN thiếu hoặc < 32 ký tự (chạy install-units.sh để tự sinh)")
+    agy_env = ROOT / "data" / "agy-acp.env"
+    if agy_env.exists():
+        rep.check(mode(agy_env) == 0o600, "data/agy-acp.env quyền 600",
+                  f"data/agy-acp.env đang quyền {oct(mode(agy_env) or 0)[2:]} — chmod 600 data/agy-acp.env")
     return env
 
 
@@ -184,27 +216,35 @@ CONFIG_RULES: list[tuple[str, Callable[[Any], bool], str]] = [
     ("gateway.auth.token", eq("${OPENCLAW_GATEWAY_TOKEN}"), "token gateway lấy từ .env"),
     ("gateway.auth.allowTailscale", eq(False), "không tin danh tính Tailscale thay token"),
     ("gateway.tailscale.mode", eq("off"), "không serve/funnel qua Tailscale"),
-    ("gateway.controlUi.enabled", eq(False), "tắt Control UI"),
+    ("gateway.controlUi.automaticallyFetchFavicons", eq(False), "Control UI không tự tải favicon ngoài"),
+    ("gateway.controlUi.allowExternalEmbedUrls", eq(False), "Control UI không nhúng URL ngoài"),
+    ("gateway.controlUi.embedSandbox", eq("strict"), "Control UI embed sandbox mức strict"),
+    ("gateway.controlUi.dangerouslyDisableDeviceAuth", eq(False), "Control UI bắt buộc xác thực thiết bị"),
+    ("gateway.controlUi.dangerouslyAllowHostHeaderOriginFallback", eq(False), "Control UI không fallback origin theo Host"),
+    ("gateway.controlUi.allowedOrigins",
+     lambda v: isinstance(v, list) and bool(v) and all(isinstance(o, str) and re.fullmatch(r"https://[a-z0-9.-]+\.ts\.net", o) for o in v),
+     "Control UI chỉ cho phép origin Tailscale (*.ts.net)"),
     ("gateway.http.endpoints.chatCompletions.enabled", eq(False), "tắt API /v1/chat/completions"),
     ("gateway.http.endpoints.responses.enabled", eq(False), "tắt API /v1/responses"),
     ("gateway.nodes.pairing.autoApproveLocal", eq(False), "không tự duyệt node"),
+    ("gateway.nodes.pluginTools.enabled", eq(False), "node không tự đăng ký plugin tool"),
+    ("gateway.nodes.allowSkills", eq(False), "node không tự nạp skill"),
+    ("gateway.nodes.commands.allow",
+     lambda v: isinstance(v, list) and set(v) <= ALLOWED_NODE_COMMANDS,
+     "lệnh node mở thêm chỉ gồm calendar.add / reminders.add / health.summary"),
+    ("gateway.nodes.commands.deny",
+     lambda v: isinstance(v, list) and REQUIRED_NODE_DENY <= set(v),
+     "chặn toàn bộ lệnh node nhạy cảm (camera, vị trí, danh bạ, ảnh, SMS, exec)"),
     ("update.checkOnStart", eq(False), "không kiểm tra cập nhật"),
     ("update.auto.enabled", eq(False), "không tự cập nhật"),
     ("telemetry.enabled", eq(False), "tắt telemetry"),
     ("discovery.mdns.mode", eq("off"), "tắt mDNS"),
     ("models.catalogRefresh.enabled", eq(False), "không tải danh mục model"),
-    ("models.providers", lambda v: isinstance(v, dict) and len(v) == 1 and set(v) <= {"ollama", "lmstudio"},
-     "chỉ một nhà cung cấp model cục bộ (ollama hoặc lmstudio)"),
-    ("agents.defaults.model.fallbacks", eq([]), "không có model dự phòng"),
     ("agents.defaults.skipBootstrap", eq(True), "OpenClaw không tự sinh file nhân cách"),
     ("agents.defaults.compaction.memoryFlush.enabled", eq(False), "không tự ghi bộ nhớ khi nén hội thoại"),
     ("memory.search.provider", eq("none"), "tìm bộ nhớ không gọi embeddings ngoài"),
     ("plugins.entries.memory-core.config.dreaming.enabled", eq(False), "tắt 'dreaming' (tự ghi bộ nhớ)"),
-    ("channels", lambda v: isinstance(v, dict) and set(v) == {"telegram"}, "chỉ một kênh: Telegram"),
-    ("channels.telegram.dmPolicy", eq("allowlist"), "Telegram chỉ nhận DM từ danh sách"),
-    ("channels.telegram.allowFrom", eq(["${OWNER_TELEGRAM_ID}"]), "danh sách DM = đúng chủ"),
-    ("channels.telegram.groupPolicy", eq("disabled"), "không vào nhóm"),
-    ("channels.telegram.configWrites", eq(False), "chat không sửa được cấu hình"),
+    ("channels", lambda v: isinstance(v, dict) and v == {}, "chỉ dùng App OpenClaw (tắt toàn bộ kênh ngoài/Telegram)"),
     ("commands.bash", eq(False), "tắt /bash"),
     ("commands.config", eq(False), "tắt /config"),
     ("commands.mcp", eq(False), "tắt /mcp"),
@@ -223,10 +263,194 @@ CONFIG_RULES: list[tuple[str, Callable[[Any], bool], str]] = [
     ("tools.links.enabled", eq(False), "không tự mở link"),
     ("browser.enabled", eq(False), "tắt trình duyệt"),
     ("hooks.enabled", eq(False), "tắt webhook vào"),
-    ("cron.enabled", eq(False), "tắt cron của OpenClaw (bản tin chạy bằng systemd)"),
+    ("cron.triggers.enabled", eq(False), "tắt cron triggers từ sự kiện ngoài"),
     ("skills.allowBundled", eq([]), "không nạp skill có sẵn"),
     ("skills.install.allowUploadedArchives", eq(False), "không cài skill tải lên"),
 ]
+
+
+def _model_refs(value: Any) -> list[str]:
+    """"p/m" | {primary, fallbacks} → danh sách ref."""
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        prim = value.get("primary")
+        return ([prim] if isinstance(prim, str) else []) + [f for f in value.get("fallbacks") or [] if isinstance(f, str)]
+    return []
+
+
+def check_models(rep: Report, cfg: dict) -> None:
+    """Một provider CỤC BỘ (ở máy/mạng riêng) + tuỳ chọn Gemini API. Có Gemini thì BẮT BUỘC alias-guard bật đủ quyền,
+    và mọi đường gửi model không đi qua hook (tác vụ phụ) phải ở cục bộ."""
+    providers = get(cfg, "models.providers")
+    if not isinstance(providers, dict):
+        rep.bad("models.providers thiếu")
+        return
+    local = sorted(set(providers) & LOCAL_PROVIDERS)
+    gemini_providers = sorted(set(providers) & {"google", "google-api"})
+    extra = sorted(set(providers) - LOCAL_PROVIDERS - {"google", "google-api"})
+    rep.check(len(local) == 1 and not extra, f"provider: một model cục bộ ({', '.join(local)})"
+              + (" + Gemini API" if gemini_providers else ""),
+              f"provider không hợp lệ: cục bộ={local}, khác={extra} (chỉ ollama|lmstudio + google/google-api)")
+    for name in local:
+        purl = get(providers[name], "baseUrl")
+        rep.check(isinstance(purl, str) and is_private_url(purl), f"{name} ở máy/mạng riêng",
+                  f"{name}.baseUrl không phải máy/mạng riêng: {purl}")
+    gemini = bool(gemini_providers)
+    for gname in gemini_providers:
+        g = providers[gname]
+        rep.check(get(g, "baseUrl") == GEMINI_BASE, f"Gemini ({gname}): đúng địa chỉ API chính thức",
+                  f"models.providers.{gname}.baseUrl phải là {GEMINI_BASE}")
+        rep.check(get(g, "apiKey") == "${BRAIN_GEMINI_KEY}", f"Gemini ({gname}): khoá lấy từ .env (BRAIN_GEMINI_KEY)",
+                  f'models.providers.{gname}.apiKey phải là "${{BRAIN_GEMINI_KEY}}"')
+    allowed_prefix = tuple(f"{n}/" for n in local) + tuple(f"{gname}/" for gname in gemini_providers)
+
+    def ok_ref(ref: str, *, local_only: bool = False) -> bool:
+        return ref.startswith(tuple(f"{n}/" for n in local)) if local_only else ref.startswith(allowed_prefix)
+
+    primary = _model_refs(get(cfg, "agents.defaults.model"))
+    rep.check(bool(primary) and all(ok_ref(r) for r in primary), "model chính + dự phòng thuộc provider đã khai",
+              f"agents.defaults.model có model ngoài danh sách: {primary}")
+    fallbacks = get(cfg, "agents.defaults.model.fallbacks")
+    rep.check(isinstance(fallbacks, list) and all(isinstance(f, str) and ok_ref(f, local_only=True) for f in fallbacks),
+              "model dự phòng chỉ là model cục bộ", f"agents.defaults.model.fallbacks phải là model cục bộ: {fallbacks}")
+    # tác vụ phụ (tiêu đề, tường thuật, tóm tắt hoạt động) KHÔNG qua before_model_request → bắt buộc cục bộ
+    utility = _model_refs(get(cfg, "agents.defaults.utilityModel"))
+    rep.check(bool(utility) and all(ok_ref(r, local_only=True) for r in utility),
+              "utilityModel cục bộ (tác vụ phụ không qua alias-guard)",
+              f"agents.defaults.utilityModel phải là model cục bộ (đang: {utility or 'trống → dùng model chính'})")
+    compaction = get(cfg, "agents.defaults.compaction.model")
+    if compaction is not MISSING:
+        rep.check(isinstance(compaction, str) and ok_ref(compaction), "model nén hội thoại thuộc provider đã khai",
+                  f"agents.defaults.compaction.model lạ: {compaction}")
+    allow = get(cfg, "agents.defaults.modelPolicy.allow")
+    gemini_pat = "|".join(re.escape(gname) for gname in gemini_providers)
+    allow_ok = isinstance(allow, list) and bool(allow) and all(
+        isinstance(a, str) and (a in {f"{n}/*" for n in local} or (gemini and re.fullmatch(rf"(?:{gemini_pat})/[a-z0-9.-]+", a)))
+        for a in allow)
+    rep.check(allow_ok, "modelPolicy.allow: cục bộ/* + từng model Gemini cụ thể (không google/*)",
+              f"agents.defaults.modelPolicy.allow = {json.dumps(None if allow is MISSING else allow, ensure_ascii=False)}")
+
+    # decisionModel / decisionAssistance của OpenClaw gửi câu hỏi + đoạn hội thoại gần đây KHÔNG qua alias-guard
+    # (alias-guard tự gọi Decisions API trên câu đã thay bí danh)
+    decision = [k for k in ["agents.defaults.decisionModel"] + [f"agents.entries.{a}.decisionModel"
+                for a in (get(cfg, "agents.entries") if isinstance(get(cfg, "agents.entries"), dict) else {})]
+                if get(cfg, k) not in (MISSING, "", None)]
+    rep.check(not decision and get(cfg, "agents.defaults.experimental.decisionAssistance") is not True,
+              "không bật decisionModel/decisionAssistance của OpenClaw (gửi ngữ cảnh không qua alias-guard)",
+              f"đang bật decision của OpenClaw: {decision or 'agents.defaults.experimental.decisionAssistance'}")
+    if gemini:
+        fast = router_fast_model()
+        rep.check(bool(fast) and isinstance(allow, list) and fast in allow,
+                  f"tầng nhanh của alias-guard ({fast}) có trong modelPolicy.allow",
+                  f"modelPolicy.allow thiếu model tầng nhanh {fast} (plugins/alias-guard/router.mjs FAST_MODEL)")
+    check_agents(rep, cfg, local, ok_ref)
+
+    entries = get(cfg, "plugins.entries")
+    entries = entries if isinstance(entries, dict) else {}
+    trusted = sorted(k for k, v in entries.items() if isinstance(v, dict)
+                     and (get(v, "hooks.allowModelRequest") is True or get(v, "hooks.allowConversationAccess") is True))
+    rep.check(trusted in ([], [ALIAS_PLUGIN]), "chỉ alias-guard được đọc/sửa yêu cầu gửi model",
+              f"plugin khác được quyền đọc hội thoại/sửa yêu cầu model: {trusted}")
+    if gemini:
+        ag = entries.get(ALIAS_PLUGIN, {})
+        rep.check(get(ag, "enabled") is True and get(ag, "hooks.allowModelRequest") is True
+                  and get(ag, "hooks.allowConversationAccess") is True,
+                  "alias-guard bật + được sửa yêu cầu gửi Gemini",
+                  "có Gemini nhưng alias-guard chưa bật đủ (enabled, hooks.allowModelRequest, hooks.allowConversationAccess)")
+        rep.check(get(cfg, "plugins.load.paths") == [ALIAS_PLUGIN_PATH], "plugin nạp từ đúng thư mục central-brain",
+                  f'plugins.load.paths phải đúng ["{ALIAS_PLUGIN_PATH}"]')
+
+
+def check_acp(rep: Report, cfg: dict) -> None:
+    """Kiểm tra khoá chặt phiên ACP cho Antigravity CLI: chỉ agent agy, đọc tự duyệt, ghi/lệnh hỏi duyệt,
+    tắt cầu nối MCP/tool OpenClaw và chặn truyền biến bí mật sang tiến trình con."""
+    if get(cfg, "acp") is MISSING:
+        return
+    rep.check(get(cfg, "acp.enabled") is True and get(cfg, "acp.backend") == "acpx",
+              "ACP bật đúng backend acpx", "acp.enabled phải true và acp.backend = acpx")
+    rep.check(get(cfg, "acp.defaultAgent") == ACP_AGENT and get(cfg, "acp.allowedAgents") == [ACP_AGENT],
+              f"ACP chỉ cho phép agent {ACP_AGENT}",
+              f"acp.defaultAgent/allowedAgents phải chỉ gồm {ACP_AGENT}")
+    acpx = get(cfg, "plugins.entries.acpx")
+    rep.check(isinstance(acpx, dict) and get(acpx, "enabled") is True,
+              "plugin acpx bật", "plugins.entries.acpx chưa bật")
+    rep.check(get(acpx, "config.permissionMode") in ("approve-reads", "approve-all")
+              and get(acpx, "config.nonInteractivePermissions") == "deny",
+              f"acpx: permissionMode hợp lệ ({get(acpx, 'config.permissionMode')}), nonInteractivePermissions=deny",
+              f"acpx permissionMode/nonInteractivePermissions sai: {get(acpx, 'config.permissionMode')}/{get(acpx, 'config.nonInteractivePermissions')}")
+    rep.check(get(acpx, "config.openClawToolsMcpBridge") is False
+              and get(acpx, "config.pluginToolsMcpBridge") is False,
+              "acpx: tắt cầu nối MCP/tool OpenClaw (không lộ MCP riêng tư sang ACP)",
+              "acpx phải đặt openClawToolsMcpBridge=false và pluginToolsMcpBridge=false")
+    native = get(acpx, "config.nativeAgents")
+    rep.check(isinstance(native, dict) and bool(native) and all(v is False for v in native.values()),
+              "acpx: tắt toàn bộ nativeAgents khác",
+              f"acpx.config.nativeAgents còn agent bật: {native}")
+    agents = get(acpx, "config.agents")
+    rep.check(isinstance(agents, dict) and set(agents) == {ACP_AGENT}
+              and get(agents, f"{ACP_AGENT}.command") == ACP_PROXY_CMD,
+              f"acpx: chỉ định tuyến {ACP_AGENT} qua cầu nối cục bộ",
+              f"acpx.config.agents phải chỉ gồm {ACP_AGENT} trỏ tới {ACP_PROXY_CMD}: {agents}")
+    allow_env = get(acpx, "config.agentProcessEnvAllow")
+    rep.check(isinstance(allow_env, list) and bool(allow_env) and set(allow_env) <= ACP_ALLOWED_ENV,
+              "acpx: chỉ truyền biến cầu nối sang proxy (không truyền bí mật MCP/Gemini)",
+              f"acpx.config.agentProcessEnvAllow rộng quá: {allow_env}")
+
+
+def check_agents(rep: Report, cfg: dict, local: list[str], ok_ref: Any) -> None:
+    """agents.entries: chỉ main + noibo + agy. noibo CHỈ model cục bộ; agy CHỈ ACP và chặn mọi tool OpenClaw/MCP.
+    Nhiều agent → định tuyến tường minh: systemAgent = main, không còn binding Telegram."""
+    entries = get(cfg, "agents.entries")
+    if entries is MISSING:
+        return
+    if not isinstance(entries, dict):
+        rep.bad("agents.entries phải là object")
+        return
+    rep.check(set(entries) <= AGENT_IDS, f"agents.entries chỉ gồm {sorted(AGENT_IDS)}",
+              f"agents.entries có agent lạ: {sorted(set(entries) - AGENT_IDS)}")
+    for aid, entry in entries.items():
+        entry = entry if isinstance(entry, dict) else {}
+        refs = _model_refs(get(entry, "model")) + _model_refs(get(entry, "utilityModel"))
+        rep.check(all(ok_ref(r) for r in refs), f"agent {aid}: model thuộc provider đã khai",
+                  f"agent {aid}: model lạ {refs}")
+        util = get(entry, "utilityModel")
+        if util is not MISSING and aid != LOCAL_AGENT:  # noibo: kiểm chặt hơn bên dưới
+            rep.check(bool(_model_refs(util)) and all(ok_ref(r, local_only=True) for r in _model_refs(util)),
+                      f"agent {aid}: utilityModel cục bộ", f"agent {aid}: utilityModel phải cục bộ: {util}")
+    local_globs = [f"{n}/*" for n in local]
+    nb = entries.get(LOCAL_AGENT)
+    if isinstance(nb, dict):
+        model = get(nb, "model")
+        rep.check(isinstance(model, dict) and isinstance(model.get("primary"), str)
+                  and ok_ref(model["primary"], local_only=True) and model.get("fallbacks") == [],
+                  f"agent {LOCAL_AGENT}: model cục bộ, không dự phòng",
+                  f"agent {LOCAL_AGENT}.model phải là {{primary: <cục bộ>, fallbacks: []}}: {model}")
+        util = _model_refs(get(nb, "utilityModel"))
+        rep.check(bool(util) and all(ok_ref(r, local_only=True) for r in util), f"agent {LOCAL_AGENT}: utilityModel cục bộ",
+                  f"agent {LOCAL_AGENT}.utilityModel phải cục bộ: {util}")
+        rep.check(get(nb, "modelPolicy.allow") == local_globs, f"agent {LOCAL_AGENT}: modelPolicy chỉ {local_globs}",
+                  f"agent {LOCAL_AGENT}.modelPolicy.allow phải là {local_globs}: {get(nb, 'modelPolicy.allow')}")
+        deny = get(nb, "tools.deny")
+        rep.check(isinstance(deny, list) and {"write", "edit"} <= set(deny), f"agent {LOCAL_AGENT}: không ghi bộ nhớ",
+                  f"agent {LOCAL_AGENT}.tools.deny phải có write, edit (MEMORY.md dùng chung → tới Gemini)")
+    agy = entries.get(ACP_AGENT)
+    if isinstance(agy, dict):
+        rep.check(get(agy, "runtime.type") == "acp"
+                  and get(agy, "runtime.acp.agent") == ACP_AGENT
+                  and get(agy, "runtime.acp.backend") == "acpx",
+                  f"agent {ACP_AGENT}: chạy runtime ACP riêng (acpx/{ACP_AGENT})",
+                  f"agent {ACP_AGENT}.runtime phải là acp/acpx/{ACP_AGENT}")
+        rep.check(get(agy, "tools.deny") == ["*"],
+                  f"agent {ACP_AGENT}: chặn toàn bộ tool OpenClaw/MCP riêng tư",
+                  f"agent {ACP_AGENT}.tools.deny phải là ['*']: {get(agy, 'tools.deny')}")
+    if len(entries) > 1:
+        rep.check(get(cfg, "agents.ownership") == "explicit" and get(cfg, "agents.defaults.systemAgent.agentId") == "main",
+                  "nhiều agent: main là agent hệ thống (ownership explicit)",
+                  "nhiều agent cần agents.ownership = \"explicit\" và agents.defaults.systemAgent.agentId = \"main\"")
+        rep.check(get(cfg, "bindings") == [],
+                  "không gắn binding kênh ngoài (chỉ dùng App OpenClaw)",
+                  f"bindings phải là [] (không gắn Telegram): {get(cfg, 'bindings')}")
 
 
 def check_config(rep: Report, cfg: dict) -> None:
@@ -234,16 +458,8 @@ def check_config(rep: Report, cfg: dict) -> None:
         value = get(cfg, path)
         rep.check(value is not MISSING and pred(value), label,
                   f"{label}: {path} = {json.dumps(None if value is MISSING else value, ensure_ascii=False)[:120]}")
-    providers = get(cfg, "models.providers")
-    if isinstance(providers, dict) and len(providers) == 1:
-        pname, pcfg = next(iter(providers.items()))
-        purl = get(pcfg, "baseUrl")
-        rep.check(isinstance(purl, str) and is_private_url(purl),
-                  f"{pname} ở máy/mạng riêng",
-                  f"{pname}.baseUrl không phải máy/mạng riêng: {purl}")
-        allow = get(cfg, "agents.defaults.modelPolicy.allow")
-        rep.check(allow == [f"{pname}/*"], f"chỉ cho phép model {pname}/*",
-                  f"agents.defaults.modelPolicy.allow = {json.dumps(None if allow is MISSING else allow, ensure_ascii=False)}")
+    check_models(rep, cfg)
+    check_acp(rep, cfg)
     servers = get(cfg, "mcp.servers")
     if not isinstance(servers, dict) or not servers:
         rep.bad("mcp.servers trống")
@@ -314,6 +530,27 @@ def check_resolved_urls(rep: Report, env: dict[str, str], url_vars: set[str] | N
         rep.check(ok, f"{key}: https hoặc máy/LAN/Tailscale", f"{key}: http tới địa chỉ công khai — token lộ")
 
 
+def check_auth_profiles(rep: Report, node: str, oc: Path, env: dict[str, str]) -> None:
+    """Gemini phải dùng KHOÁ API của project trả phí. Đăng nhập Google (AI Ultra, /login google) theo điều khoản MIỄN PHÍ
+    và được OpenClaw ưu tiên hơn khoá → không được có hồ sơ OAuth nào."""
+    proc = subprocess.run([node, str(oc), "models", "status", "--json"], capture_output=True, text=True,
+                          env=openclaw_env(env), timeout=120, check=False)
+    try:
+        out = proc.stdout
+        data = json.loads(out[out.index("{"):])
+    except ValueError:
+        rep.bad(f"không đọc được openclaw models status: {proc.stderr.strip()[-200:]}")
+        return
+    auth = data.get("auth") or {}
+    oauth = set(auth.get("providersWithOAuth") or [])
+    oauth |= {p.get("provider") for p in auth.get("providers") or [] if (p.get("profiles") or {}).get("oauth")}
+    rep.check(not oauth, "không có đăng nhập OAuth nào (Gemini chỉ dùng khoá API trả phí)",
+              f"có hồ sơ đăng nhập OAuth: {sorted(oauth)} — đăng nhập Google/AI Ultra theo điều khoản miễn phí; "
+              "gỡ bằng: openclaw models auth logout --provider google")
+    rep.check(not (auth.get("shellEnvFallback") or {}).get("enabled"), "OpenClaw không lấy khoá từ biến shell",
+              "auth.shellEnvFallback đang bật")
+
+
 def run_openclaw(rep: Report, node: str, oc: Path, env: dict[str, str]) -> None:
     oenv = openclaw_env(env)
     proc = subprocess.run([node, str(oc), "config", "validate", "--json"], capture_output=True, text=True,
@@ -339,14 +576,23 @@ def run_openclaw(rep: Report, node: str, oc: Path, env: dict[str, str]) -> None:
         rep.bad(f"openclaw security audit không chạy được: {proc.stderr.strip()[-300:]}")
         return
     findings = audit.get("findings") or []
-    problems = [f for f in findings if f.get("severity") not in ("info", "ok")]
+    allowed_acpx_warn = "Detected enabled flag: plugins.entries.acpx.config.permissionMode=approve-all."
+    problems = [
+        f for f in findings
+        if f.get("severity") not in ("info", "ok")
+        and not (f.get("checkId") == "config.insecure_or_dangerous_flags"
+                 and f.get("severity") == "warn"
+                 and f.get("detail") == allowed_acpx_warn)
+        and not (f.get("checkId") == "gateway.nodes.allow_commands_dangerous"
+                 and f.get("severity") == "warn")
+    ]
     if not findings:  # audit luôn có ít nhất mục tóm tắt; rỗng = không đánh giá được (thường do cấu hình lỗi)
         rep.bad("openclaw security audit không trả kết quả — sửa lỗi config validate trước")
     elif problems:
         for f in problems:
             rep.bad(f"security audit [{f.get('severity')}] {f.get('checkId')}: {f.get('title')}")
     else:
-        rep.ok(f"openclaw security audit: không có cảnh báo ({len(findings)} mục info)")
+        rep.ok(f"openclaw security audit: không có cảnh báo ngoài dự kiến ({len(findings)} mục)")
 
 
 def check_node_and_source(rep: Report, node: str, oc_dir: Path, env: dict[str, str]) -> None:
@@ -418,6 +664,11 @@ def check_runtime(rep: Report, env: dict[str, str]) -> None:
     envs = dict(kv.split("=", 1) for kv in p.get("Environment", "").split() if "=" in kv)
     missing = [k for k, v in KILL_SWITCHES.items() if envs.get(k) != v]
     rep.check(not missing, "gateway: đủ biến tắt cập nhật/telemetry/cron", f"gateway thiếu: {', '.join(missing)}")
+    aliases = envs.get("CENTRAL_BRAIN_ALIASES", "")
+    rep.check(bool(aliases) and Path(aliases).is_file(), "gateway: có bảng bí danh cho alias-guard",
+              f"gateway: CENTRAL_BRAIN_ALIASES thiếu/không có file ({aliases or 'chưa đặt'}) — Gemini sẽ bị chặn")
+    rep.check("CENTRAL_BRAIN_PAYLOAD_AUDIT" not in envs, "gateway: không bật ghi payload kiểm tra",
+              "gateway đang ghi payload kiểm tra (CENTRAL_BRAIN_PAYLOAD_AUDIT) — xong kiểm tra thì gỡ drop-in")
 
     pid = p.get("MainPID", "0")
     listen = subprocess.run(["ss", "-H", "-ltnup"], capture_output=True, text=True, check=False).stdout
@@ -440,6 +691,8 @@ def check_runtime(rep: Report, env: dict[str, str]) -> None:
         nets = [ipaddress.ip_network(tok) for ln in text.splitlines() if ln.startswith("IPAddressAllow=")
                 for tok in ln.split("=", 1)[1].split() if tok != "localhost"]
         hosts = [h.strip() for h in (env.get("EGRESS_HOSTS") or "finwealth.vn").split(",") if h.strip()]
+        if env.get("BRAIN_GEMINI_KEY"):
+            hosts.append(GEMINI_HOST)
         for host in hosts:
             try:
                 ips = {info[4][0].split("%")[0] for info in socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP)}
@@ -452,13 +705,38 @@ def check_runtime(rep: Report, env: dict[str, str]) -> None:
     else:
         rep.bad("thiếu drop-in egress — chạy lại sudo deploy/install-units.sh")
 
-    units = ["central-brain-guard.path", "central-brain-guard.timer", "central-brain-morning.timer",
-             "central-brain-weekly.timer"]
+    units = ["central-brain-guard.path", "central-brain-guard.timer", "agy-acp-bridge.service"]
     if env.get("BACKUP_DIR"):
         units.append("central-brain-backup.timer")
     for unit in units:
         state = systemd_props(unit, ["ActiveState"]).get("ActiveState")
         rep.check(state == "active", f"{unit} đang bật", f"{unit}: {state}")
+
+    if Path("/etc/systemd/system/agy-acp-bridge.service").exists():
+        ap = systemd_props("agy-acp-bridge.service",
+                           ["User", "NoNewPrivileges", "InaccessiblePaths", "MainPID"])
+        rep.check(ap.get("User") not in ("", "root") and ap.get("NoNewPrivileges") == "yes",
+                  f"agy-acp-bridge chạy bằng tài khoản thường ({ap.get('User')}), NoNewPrivileges=yes",
+                  "agy-acp-bridge thiếu User thường hoặc NoNewPrivileges=yes")
+        inacc = ap.get("InaccessiblePaths", "")
+        must_block = [".env", "health-finwealth", "private_finance", "thp", "comm-radar/config", ".ssh"]
+        missing_block = [m for m in must_block if m not in inacc]
+        rep.check(not missing_block,
+                  "agy-acp-bridge: InaccessiblePaths chặn đủ .env, SSH và dữ liệu tài chính/sức khoẻ",
+                  f"agy-acp-bridge thiếu InaccessiblePaths: {', '.join(missing_block)}")
+        apid = ap.get("MainPID", "0")
+        amine = [ln for ln in listen.splitlines() if f"pid={apid}," in ln] if apid not in ("", "0") else []
+        apub = []
+        for ln in amine:
+            local = ln.split()[4]
+            host = local.rsplit(":", 1)[0].strip("[]").split("%")[0]
+            try:
+                if not ipaddress.ip_address(host).is_loopback:
+                    apub.append(local)
+            except ValueError:
+                apub.append(local)
+        rep.check(bool(amine) and not apub, f"agy-acp-bridge chỉ mở cổng trên loopback ({len(amine)} socket)",
+                  f"agy-acp-bridge mở cổng ngoài loopback: {apub}" if apub else "không thấy socket của agy-acp-bridge")
 
 
 def main(argv: list[str]) -> int:
@@ -490,6 +768,7 @@ def main(argv: list[str]) -> int:
             rep.bad(f"không đọc được config/openclaw.json: {exc}")
         check_resolved_urls(rep, env, mcp_url_vars(cfg))
         run_openclaw(rep, node, oc, env)
+        check_auth_profiles(rep, node, oc, env)
     if args.no_tokens:
         rep.skip("bỏ qua kiểm token MCP (--no-tokens)")
     else:

@@ -76,11 +76,11 @@ def test_sources_error_exit_code(run, tmp_path, capsys):
 def test_guard_sends_alert(run, monkeypatch, settings):
     sent = []
 
-    async def fake_send(token, chat_id, text):
+    async def fake_send(url, token, text, **kwargs):
         sent.append(text)
         return 1
 
-    monkeypatch.setattr(cli.telegram, "send", fake_send)
+    monkeypatch.setattr(cli.gateway, "send", fake_send)
     assert run("guard") == 0 and sent == []
     soul = settings.workspace / "SOUL.md"
     soul.unlink()

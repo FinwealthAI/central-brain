@@ -20,8 +20,9 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import anyio
+import yaml
 
-from . import compose, guard, llm, mcpcall, sources, telegram
+from . import aliases, compose, gateway, guard, llm, mcpcall, sources
 from .gitstore import GitError, GitStore
 from .settings import Settings, load_env_file
 
@@ -56,16 +57,27 @@ async def _briefing(settings: Settings, kind: str, *, dry_run: bool, no_llm: boo
     if kind == "weekly":
         extra.append(compose.memory_section(GitStore(settings.workspace_git, settings.workspace)))
     message = compose.assemble(kind, now, body, outcomes, extra)
+    try:  # dữ liệu MCP đã ẩn danh; bản tin chỉ gửi chủ → đổi bí danh về tên. Bảng lỗi → giữ bí danh.
+        message = aliases.to_names(message, aliases.load_display_map(settings.aliases_file))
+    except (OSError, ValueError, yaml.YAMLError) as exc:
+        log(f"bảng bí danh: {exc} — giữ nguyên bí danh")
 
     if dry_run:
         print(message)
         return 0
+    label = "Bản tin sáng" if kind == "morning" else "Tổng kết tuần"
     try:
-        parts = await telegram.send(settings.bot_token, settings.owner_id, message)
-    except telegram.TelegramError as exc:
-        log(f"gửi Telegram lỗi: {exc}")
+        parts = await gateway.send(
+            settings.gateway_url,
+            settings.gateway_token,
+            message,
+            session_key=settings.briefing_session_key,
+            label=label,
+        )
+    except gateway.GatewayError as exc:
+        log(f"đẩy vào App OpenClaw lỗi: {exc}")
         return 1
-    log(f"đã gửi {kind}: {parts} tin, {sum(o.ok for o in outcomes)}/{len(outcomes)} nguồn")
+    log(f"đã đẩy {kind} vào App OpenClaw: {parts} tin, {sum(o.ok for o in outcomes)}/{len(outcomes)} nguồn")
     return 0
 
 
@@ -121,15 +133,41 @@ def _guard(settings: Settings) -> int:
     if alert:
         log(alert.replace("\n", " | ")[:500])
     try:
-        guard.deliver_alert(settings, alert,
-                            lambda text: anyio.run(telegram.send, settings.bot_token, settings.owner_id, text))
-    except telegram.TelegramError as exc:
-        log(f"không gửi được cảnh báo guard (đã lưu, lần sau gửi bù): {exc}")
+        guard.deliver_alert(
+            settings,
+            alert,
+            lambda text: anyio.run(
+                lambda: gateway.send(
+                    settings.gateway_url,
+                    settings.gateway_token,
+                    text,
+                    session_key=settings.briefing_session_key,
+                    label="Cảnh báo guard",
+                )
+            ),
+        )
+    except gateway.GatewayError as exc:
+        log(f"không đẩy được cảnh báo guard vào App OpenClaw (đã lưu, lần sau gửi bù): {exc}")
         return 1
     except OSError as exc:
         log(f"guard: lỗi hàng đợi cảnh báo: {exc}")
         return 1
     return 1 if report.git_error else 0
+
+
+async def _notify(settings: Settings, text: str) -> int:
+    try:
+        await gateway.send(
+            settings.gateway_url,
+            settings.gateway_token,
+            text,
+            session_key=settings.briefing_session_key,
+            label="Cảnh báo hệ thống",
+        )
+    except gateway.GatewayError as exc:
+        log(f"không đẩy được cảnh báo vào App OpenClaw: {exc}")
+        return 1
+    return 0
 
 
 def parser() -> argparse.ArgumentParser:
@@ -145,6 +183,8 @@ def parser() -> argparse.ArgumentParser:
     ct.add_argument("--expect", action="append", default=[], metavar="SERVER",
                     help="server bắt buộc phải cấu hình (lặp lại được)")
     sub.add_parser("guard", help="canh workspace agent")
+    nt = sub.add_parser("notify", help="đẩy cảnh báo hệ thống vào App OpenClaw")
+    nt.add_argument("message", help="nội dung cảnh báo")
     return p
 
 
@@ -166,6 +206,8 @@ def main(argv: list[str] | None = None) -> int:
             return anyio.run(lambda: _briefing(settings, args.command, dry_run=args.dry_run, no_llm=args.no_llm))
         if args.command == "check-tokens":
             return anyio.run(_check_tokens, settings, args.expect)
+        if args.command == "notify":
+            return anyio.run(_notify, settings, args.message)
         return _guard(settings)
     except sources.SourceError as exc:
         log(str(exc))

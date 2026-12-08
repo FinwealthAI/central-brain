@@ -138,6 +138,8 @@ def env(tmp_path, sources_file) -> dict[str, str]:
         "RADAR_TOKEN": "r" * 32,
         "PF_URL": "http://127.0.0.1:8090/mcp",
         "PF_TOKEN": "p" * 32,
+        "OPENCLAW_GATEWAY_URL": "ws://127.0.0.1:18789",
+        "OPENCLAW_GATEWAY_TOKEN": "g" * 48,
         "BRAIN_BOT_TOKEN": BOT_TOKEN,
         "OWNER_TELEGRAM_ID": OWNER,
         "BRIEFING_OLLAMA_URL": "http://127.0.0.1:9",

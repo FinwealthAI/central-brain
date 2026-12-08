@@ -1,7 +1,12 @@
 # central-brain
 
 Trợ lý riêng trên tinphan-pc: **OpenClaw** (bản build từ mã nguồn, khoá chặt) nói chuyện với chủ qua **Brain Bot**
-(Telegram), suy nghĩ bằng **LLM cục bộ** (Ollama, qwen3:14b), đọc dữ liệu qua các **MCP chỉ đọc**:
+(Telegram), suy nghĩ bằng **Gemini API** (`gemini-4-hydrogen`, khoá project trả phí; nén hội thoại `gemini-3.8-flash`)
+với **LM Studio cục bộ** (qwen/qwen4-35b-a3b) làm dự phòng và cho việc phụ (đặt tên phiên, tóm tắt tiến độ), đọc dữ
+liệu qua các **MCP chỉ đọc**. Mọi yêu cầu gửi model đi qua plugin **alias-guard**: tên thật trong bảng bí danh (dùng
+chung với comm-radar), SĐT, email, số giấy tờ/tài khoản, tên tài khoản và tên máy được thay trước khi gửi; tin trả lời
+chủ được đổi bí danh về tên. Không có `BRAIN_GEMINI_KEY` thì chạy hoàn toàn bằng LM Studio.
+
 
 | Nguồn | Địa chỉ | Dữ liệu |
 |---|---|---|
@@ -16,7 +21,8 @@ central-brain) — server chỉ liệt kê tool đọc cho token chỉ đọc. c
 ví: token tạo không có `--write`; thp: chỉ có tool đọc (`THP_MCP_TOKEN`). `make tokens` từ chối mọi token còn thấy tool ghi.
 
 Bản tin sáng (07:30) và tổng kết tuần (20:00 Chủ nhật) **không** dùng cron của OpenClaw: `brain-briefing` (Python)
-gọi đúng danh sách tool trong `briefing/sources.toml`, LLM cục bộ chỉ tóm tắt, nguồn nào lỗi được ghi ở cuối tin.
+gọi đúng danh sách tool trong `briefing/sources.toml`, LM Studio cục bộ chỉ tóm tắt (không gửi Gemini), bí danh được
+đổi về tên trước khi gửi, nguồn nào lỗi được ghi ở cuối tin.
 
 An ninh: đọc [HARDENING.md](HARDENING.md) — mô hình đe doạ, guard chống đầu độc bộ nhớ, giới hạn mạng, thử nghiệm.
 
@@ -25,6 +31,7 @@ An ninh: đọc [HARDENING.md](HARDENING.md) — mô hình đe doạ, guard ch�
 ```
 config/openclaw.json      cấu hình OpenClaw (JSON5, chỉ ${VAR}, quyền 600)
 briefing/                 brain-briefing: bản tin, check-tokens, guard (Python, có test)
+plugins/alias-guard/      plugin OpenClaw: tên thật ↔ bí danh quanh mọi yêu cầu model (node --test)
 skills/                   skill cho agent (bản tin theo yêu cầu) — ngoài workspace, agent không sửa được
 templates/                mẫu file nhân cách + MEMORY.md
 deploy/                   cài đặt, systemd, egress, sao lưu/khôi phục, hardening_check
@@ -35,13 +42,15 @@ vendor/       (gitignore) mã nguồn OpenClaw đã build
 
 ## Cài lần đầu (tinphan-pc)
 
-Cần: Node **24.22.1+** hoặc **26.12.1+** (có corepack), Python 3.12, git, Ollama đã `ollama pull qwen3:14b`,
-comm-radar đang chạy, `age` (sao lưu).
+Cần: Node **24.22.1+** hoặc **26.12.1+** (có corepack), Python 3.12, git, LM Studio đã tải qwen/qwen4-35b-a3b,
+comm-radar đang chạy (có `config/aliases.yaml`), `age` (sao lưu); tuỳ chọn: khoá Gemini API của project đã bật thanh
+toán (KHÔNG `/login google`).
 
 ```bash
 make venv                                   # briefing/.venv
 deploy/install-openclaw.sh                  # clone tag v2026.12.1, kiểm commit 6a27c358…, pnpm build → vendor/openclaw
-cp .env.example .env && chmod 600 .env      # điền: token gateway, Brain Bot, owner id, token MCP chỉ đọc, BACKUP_*
+cp .env.example .env && chmod 600 .env      # điền: token gateway, Brain Bot, owner id, token MCP chỉ đọc, BACKUP_*,
+                                            #   BRAIN_GEMINI_KEY (để trống = chỉ LM Studio)
 make init                                   # persona/, data/, lịch sử workspace, guard lần đầu
 $EDITOR persona/USER.md persona/SOUL.md     # guard tự áp dụng vào workspace
 make check                                  # lint + test + cấu hình (không cần dịch vụ chạy)
@@ -51,7 +60,8 @@ sudo deploy/install-units.sh --start        # systemd: gateway, guard, bản tin
 make hardening && make egress-test          # kiểm toàn bộ + thử chặn mạng thật
 ```
 
-Sau đó làm các thử nghiệm T3–T14 trong HARDENING.md mục 5.
+Sau đó làm các thử nghiệm T3–T14 trong HARDENING.md mục 5, và kiểm payload gửi model (HARDENING.md mục 1b) trước
+khi bật Gemini.
 
 ## Hằng ngày
 
@@ -61,6 +71,10 @@ Sau đó làm các thử nghiệm T3–T14 trong HARDENING.md mục 5.
 | Log | `journalctl -u central-brain-gateway -f` · `journalctl -u 'central-brain-briefing@*'` |
 | Gửi bản tin ngay | `sudo systemctl start central-brain-briefing@morning` |
 | Sửa nhân cách | sửa `persona/*.md` (guard áp dụng trong vài giây, báo ✓) |
+| Chọn tầng model (Telegram) | `/nhanh <câu>` flash-lite · `/suyluan <câu>` suy nghĩ kỹ · `/noibo <câu>` chỉ LM Studio, phiên riêng · `/tudong` bỏ chọn; không lệnh = tự phân loại. Log: `journalctl -u central-brain-gateway \| grep "alias-guard: tầng"` |
+| Tên người lạ (NG-/TC-xxxxx) | comm-radar tự đặt mã; tin gửi chủ tự đổi về tên (alias-guard hỏi `/internal/alias-names` bằng `COMM_RADAR_NAMES_TOKEN`), Gemini chỉ thấy mã. Không cần sửa tay |
+| Thêm bí danh | sửa `../comm-radar/config/aliases.yaml` (alias-guard và comm-radar tự nạp lại); thử: `docker compose exec core comm-radar aliases --test "…"` |
+| Kiểm payload gửi model | HARDENING.md mục 1b → `python3 -I deploy/privacy_audit.py payload.jsonl` |
 | Xem lịch sử bộ nhớ | `git --git-dir=data/workspace.git --work-tree=data/workspace log -p -- MEMORY.md memory/` |
 | Sao lưu ngay | `sudo systemctl start central-brain-backup` |
 | Khôi phục (thử mỗi tháng) | `deploy/restore.sh --identity KHOÁ_AGE central-brain-….tar.age` |

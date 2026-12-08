@@ -11,11 +11,15 @@ venv:
 	python3 -m venv briefing/.venv
 	$(PY) -m pip install -q -c briefing/constraints.txt -e 'briefing[dev]' pyflakes
 
+NODE ?= node
+
 test:
 	cd briefing && .venv/bin/python -m pytest -q
+	cd plugins/alias-guard && $(NODE) --test
+	cd plugins/agy-acp-proxy && $(NODE) --test
 
 lint:
-	$(PY) -m pyflakes briefing/brain_briefing briefing/tests deploy/hardening_check.py deploy/egress.py deploy/stage_data.py
+	$(PY) -m pyflakes briefing/brain_briefing briefing/tests deploy/hardening_check.py deploy/egress.py deploy/stage_data.py deploy/privacy_audit.py
 	for f in deploy/*.sh; do bash -n "$$f" || exit 1; done
 	@if command -v shellcheck >/dev/null; then shellcheck -x deploy/*.sh; else echo "(bỏ qua shellcheck: chưa cài)"; fi
 

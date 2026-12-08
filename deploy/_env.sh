@@ -19,21 +19,16 @@ env_get() {
   printf '%s' "$val"
 }
 
-# notify "nội dung" — nhắn chủ qua Brain Bot bằng Bot API trực tiếp (chạy được cả khi gateway chết).
-# Token đưa qua cấu hình stdin của curl, không lộ trên dòng lệnh (`ps`). Trả mã lỗi nếu không gửi được.
+# notify "nội dung" — đẩy cảnh báo vào App OpenClaw qua Gateway cục bộ (127.0.0.1).
+# Không còn gửi qua Telegram; nếu gateway đang tắt thì ghi log ra stderr (journald).
 notify() {
-  local token owner
-  token="$(env_get BRAIN_BOT_TOKEN)"
-  owner="$(env_get OWNER_TELEGRAM_ID)"
-  if [ -z "$token" ] || [ -z "$owner" ]; then
-    echo "notify: chưa cấu hình BRAIN_BOT_TOKEN/OWNER_TELEGRAM_ID — bỏ qua: $1" >&2
+  local py="$ROOT/briefing/.venv/bin/python"
+  if [ ! -x "$py" ]; then
+    echo "notify: không thấy $py — ghi log: $1" >&2
     return 1
   fi
-  [[ "$token" =~ ^[0-9]+:[A-Za-z0-9_-]+$ ]] || { echo "notify: BRAIN_BOT_TOKEN sai định dạng" >&2; return 1; }
-  [[ "$owner" =~ ^-?[0-9]+$ ]] || { echo "notify: OWNER_TELEGRAM_ID phải là số" >&2; return 1; }
-  printf 'url = "https://api.telegram.org/bot%s/sendMessage"\n' "$token" |
-    curl -fsS --max-time 20 -K - -o /dev/null \
-      --data-urlencode "chat_id=$owner" \
-      --data-urlencode "text=$1" \
-      --data-urlencode "disable_web_page_preview=true"
+  "$py" -I -m brain_briefing --env-file "$ENV_FILE" notify "$1" || {
+    echo "notify: không đẩy được vào App OpenClaw — $1" >&2
+    return 1
+  }
 }
