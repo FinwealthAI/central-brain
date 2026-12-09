@@ -10,7 +10,7 @@ Gọi ĐÚNG các công cụ sau, mỗi cái một lần. KHÔNG gọi bất k�
 
 1. `comm-radar__list_tasks` với `status="active", limit=30` (KHÔNG giới hạn `due_within_hours` để lấy hết task đang mở từ Zalo, Gmail, Telegram, WhatsApp)
 2. `comm-radar__get_pending_requests` với `limit=15`
-3. `nodes` (CHỈ ĐỌC): `action="invoke", node="iPhone", invokeCommand="calendar.events"` và `invokeCommand="reminders.list"` (`invokeParamsJSON="{\"status\":\"incomplete\",\"limit\":30}"`). Tuyệt đối không gọi `calendar.add` / `reminders.add`.
+3. `phone__get_agenda` với `{"days": 7}` (lịch + lời nhắc đã đồng bộ sẵn). Tuyệt đối không gọi `calendar.add` / `reminders.add`.
 4. `thp__get_portfolio_assistant` với `days=7`
 5. `private-finance__get_upcoming`
 6. `private-finance__get_credit_cards`

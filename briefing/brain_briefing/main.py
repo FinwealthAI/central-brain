@@ -6,6 +6,7 @@ Bản tin sáng KHÔNG ở đây: chạy bằng cron của OpenClaw trên agent 
   brain-briefing digest [--dry-run]                  báo cáo cuối ngày: bộ nhớ/tính cách/ghi chú đã đổi (nguyên văn)
   brain-briefing check-tokens [--expect TÊN ...]     token MCP phải CHỈ ĐỌC và có đủ tool bản tin cần
   brain-briefing notify "<nội dung>"                 đẩy cảnh báo hệ thống vào App OpenClaw
+  brain-briefing phone-serve                         nhận dữ liệu iPhone đẩy lên + MCP lịch/lời nhắc (chỉ đọc)
 
 Tuỳ chọn chung: --env-file .env (đọc KEY=VALUE, không chạy shell), --sources sources.toml.
 Mã thoát: 0 xong; 1 lỗi (gửi không được, token có quyền ghi, cấu hình sai); 2 sai cách dùng.
@@ -172,6 +173,7 @@ def parser() -> argparse.ArgumentParser:
     dg.add_argument("--dry-run", action="store_true", help="in ra màn hình, không gửi, không dời mốc")
     nt = sub.add_parser("notify", help="đẩy cảnh báo hệ thống vào App OpenClaw")
     nt.add_argument("message", help="nội dung cảnh báo")
+    sub.add_parser("phone-serve", help="nhận dữ liệu iPhone + MCP lịch/lời nhắc")
     return p
 
 
@@ -189,6 +191,9 @@ def main(argv: list[str] | None = None) -> int:
         settings = Settings(**{**settings.__dict__, "sources": args.sources})
 
     try:
+        if args.command == "phone-serve":
+            from . import phone  # thư viện web/iCal chỉ nạp khi chạy dịch vụ này
+            return phone.serve(settings)
         if args.command == "digest":
             return _digest(settings, dry_run=args.dry_run)
         if args.command == "check-tokens":

@@ -37,13 +37,17 @@ mọi lượt chat; nội dung yêu cầu mẫu ở `config/morning-cron-prompt.
 chặn. **Báo cáo cuối ngày 21:00** (`brain-briefing digest`): bộ nhớ / tính cách / ghi chú agent đã đổi, nguyên văn,
 ⚠ cho những lần ghi ngay sau khi agent đọc dữ liệu người khác.
 
+**Lịch, lời nhắc, sức khoẻ khi iPhone khoá** (`brain-briefing phone-serve`, 127.0.0.1:8720): Phím tắt iPhone đẩy dữ
+liệu lên lúc đang mở khoá ([hướng dẫn](docs/phim-tat-iphone.md)), cộng Google Calendar qua iCal bí mật. Agent chỉ đọc
+lịch + lời nhắc (`phone__get_agenda`); số sức khoẻ không qua LLM — code tự gửi vào App.
+
 An ninh: đọc [HARDENING.md](HARDENING.md) — mô hình đe doạ, guard chống đầu độc bộ nhớ, giới hạn mạng, thử nghiệm.
 
 ## Cấu trúc
 
 ```
 config/openclaw.json      cấu hình OpenClaw (JSON5, chỉ ${VAR}, quyền 600)
-briefing/                 brain-briefing: guard, báo cáo cuối ngày, check-tokens (Python, có test)
+briefing/                 brain-briefing: guard, báo cáo cuối ngày, check-tokens, dịch vụ phone (Python, có test)
 plugins/alias-guard/      plugin OpenClaw: bí danh quanh mọi yêu cầu model + chính sách tool/thẻ duyệt (node --test)
 skills/                   skill cho agent (bản tin theo yêu cầu) — ngoài workspace, agent không sửa được
 templates/                mẫu file nhân cách + MEMORY.md

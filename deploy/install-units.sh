@@ -53,8 +53,14 @@ if [ -n "$(env_get BRAIN_GEMINI_KEY)" ]; then gemini_flag=(--gemini); else echo 
 
 backup_dir="$(env_get BACKUP_DIR)"
 units=(central-brain-gateway.service central-brain-guard.service central-brain-guard.path central-brain-guard.timer
-       central-brain-digest.service central-brain-digest.timer central-brain-notify@.service)
+       central-brain-digest.service central-brain-digest.timer central-brain-notify@.service central-brain-phone.service)
 enable=(central-brain-gateway.service central-brain-guard.path central-brain-guard.timer central-brain-digest.timer)
+if [ -n "$(env_get PHONE_INGEST_TOKEN)" ]; then
+  sudo -u "$user" mkdir -p -m 700 "$ROOT/data/phone"
+  enable+=(central-brain-phone.service)
+else
+  echo "! Chưa chạy deploy/phone-setup.sh: chưa bật dịch vụ phone"
+fi
 
 # dọn unit đã bỏ: cầu nối agy (phiên chạy lệnh trên PC), bản tin Python (nay là cron của OpenClaw)
 for old in agy-acp-bridge.service central-brain-morning.timer central-brain-weekly.timer; do
@@ -104,6 +110,7 @@ done
 systemctl daemon-reload
 systemctl enable "${enable[@]}"
 if [ "$start" = 1 ]; then
+  if [ -n "$(env_get PHONE_INGEST_TOKEN)" ]; then systemctl restart central-brain-phone.service; fi
   systemctl restart central-brain-gateway.service
   systemctl start central-brain-guard.path central-brain-guard.timer central-brain-digest.timer
   [ -n "$backup_dir" ] && systemctl start central-brain-backup.timer

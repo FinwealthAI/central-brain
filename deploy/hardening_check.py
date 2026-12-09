@@ -621,6 +621,8 @@ def check_runtime(rep: Report, env: dict[str, str]) -> None:
     units = ["central-brain-guard.path", "central-brain-guard.timer", "central-brain-digest.timer"]
     if env.get("BACKUP_DIR"):
         units.append("central-brain-backup.timer")
+    if env.get("PHONE_INGEST_TOKEN"):
+        units.append("central-brain-phone.service")
     for unit in units:
         state = systemd_props(unit, ["ActiveState"]).get("ActiveState")
         rep.check(state == "active", f"{unit} đang bật", f"{unit}: {state}")

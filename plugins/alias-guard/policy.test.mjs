@@ -72,6 +72,10 @@ test("B2: lượt đã đọc dữ liệu người khác → lý do hiện trên
   assert.ok(card.title.length <= 80 && card.description.length <= 512);
 });
 
+test("nguồn gây nhiễm: lịch (lời mời của người lạ)", () => {
+  assert.equal(taintSource("phone__get_agenda"), "phone");
+});
+
 test("nguồn gây nhiễm: comm-radar (trừ get_radar_health), tin tức finwealth; dữ liệu của chủ thì không", () => {
   assert.equal(taintSource("comm-radar__search_recent_discussions"), "comm-radar");
   assert.equal(taintSource("comm-radar__get_radar_health"), null);

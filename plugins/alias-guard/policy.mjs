@@ -34,6 +34,7 @@ const NODE_READ_ACTIONS = /^(status|list|describe|info|pending)/i;
 // Nội dung do NGƯỜI KHÁC viết → lượt chạy bị "nhiễm" (B2). null = mọi tool của server, trừ danh sách except.
 export const TAINT_SOURCES = {
   "comm-radar": { tools: null, except: new Set(["get_radar_health"]) },
+  phone: { tools: new Set(["get_agenda"]) }, // lời mời lịch do người lạ gửi được
   finwealth: { tools: new Set(["get_market_news", "get_finwealth_briefs"]) },
 };
 

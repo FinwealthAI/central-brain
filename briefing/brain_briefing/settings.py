@@ -54,6 +54,12 @@ class Settings:
     gateway_token: str = ""
     briefing_session_key: str = "agent:main:main"
     taint_log: Path | None = None  # nhật ký của alias-guard: ghi bộ nhớ sau khi đọc dữ liệu người khác
+    # dịch vụ phone (brain-briefing phone-serve): iPhone đẩy lịch/lời nhắc/sức khoẻ lên + đọc Google Calendar
+    phone_db: Path | None = None
+    phone_listen: str = "127.0.0.1:8720"
+    phone_ingest_token: str = ""  # Phím tắt iPhone gửi (POST /ingest)
+    phone_mcp_token: str = ""  # gateway đọc (/mcp)
+    google_ics_urls: tuple[str, ...] = ()  # "địa chỉ bí mật ở định dạng iCal" của Google Calendar
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
@@ -78,4 +84,9 @@ class Settings:
             gateway_token=env.get("OPENCLAW_GATEWAY_TOKEN", "").strip(),
             briefing_session_key=env.get("BRIEFING_SESSION_KEY", "").strip() or "agent:main:main",
             taint_log=path("CENTRAL_BRAIN_TAINT_LOG", data / "state" / "alias-guard" / "tainted-writes.jsonl"),
+            phone_db=path("PHONE_DB", data / "phone" / "phone.sqlite"),
+            phone_listen=env.get("PHONE_LISTEN", "").strip() or "127.0.0.1:8720",
+            phone_ingest_token=env.get("PHONE_INGEST_TOKEN", "").strip(),
+            phone_mcp_token=env.get("PHONE_MCP_TOKEN", "").strip(),
+            google_ics_urls=tuple(u for u in re.split(r"[\s,]+", env.get("GOOGLE_CALENDAR_ICS_URLS", "")) if u),
         )

@@ -24,6 +24,10 @@ token_env = "HEALTH_MCP_TOKEN"
 url_env = "THP_MCP_URL"
 token_env = "THP_MCP_TOKEN"
 
+[servers.phone]
+url = "http://127.0.0.1:8720/mcp"
+token_env = "PHONE_MCP_TOKEN"
+
 # ------------------------------------------------------------------ Bản tin sáng (07:30 hằng ngày)
 [[morning]]
 title = "Việc đang mở (Zalo/Gmail/Telegram/WhatsApp)"

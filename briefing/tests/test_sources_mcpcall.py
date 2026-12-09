@@ -14,7 +14,7 @@ REPO_SOURCES = Path(__file__).resolve().parents[1] / "sources.toml"
 
 def test_repo_sources_toml_is_valid():
     servers, briefs = sources.load(REPO_SOURCES, env={})
-    assert set(servers) == {"comm-radar", "finwealth", "private-finance", "health", "thp"}
+    assert set(servers) == {"comm-radar", "finwealth", "private-finance", "health", "thp", "phone"}
     assert briefs["morning"] and briefs["weekly"]
     assert not any(s.configured for s in servers.values())  # không có token trong môi trường test
 

@@ -287,6 +287,15 @@
           ],
         },
       },
+      // Lịch + lời nhắc iPhone đẩy lên và Google Calendar (brain-briefing phone-serve) — đọc được khi iPhone khoá.
+      // Số sức khoẻ KHÔNG ra đây (code tự gửi vào App).
+      phone: {
+        url: "http://127.0.0.1:8720/mcp",
+        transport: "streamable-http",
+        headers: { Authorization: "Bearer ${PHONE_MCP_TOKEN}" },
+        requestTimeoutMs: 20000,
+        toolFilter: { include: ["get_agenda"] },
+      },
       // THP (thp/thp_mcp, máy chủ sonic qua Tailscale): Trợ lý danh mục — việc cần xử lý, sự kiện, sở hữu ≥ 5%
       thp: {
         url: "${THP_MCP_URL}",

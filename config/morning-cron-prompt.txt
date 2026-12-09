@@ -5,7 +5,7 @@ BƯỚC 1 — THU THẬP DỮ LIỆU (gọi mỗi công cụ sau đúng 1 lần)
 2. comm-radar__list_tasks với {"status": "active", "limit": 30} (KHÔNG truyền due_within_hours để lấy đủ Zalo, Gmail, Telegram, WhatsApp) và comm-radar__get_pending_requests với {"limit": 15}.
 3. thp__get_portfolio_assistant với {"days": 7}.
 4. private-finance__get_upcoming và private-finance__get_credit_cards.
-5. nodes (CHỈ ĐỌC): action="invoke", node="iPhone", invokeCommand="calendar.events" và action="invoke", node="iPhone", invokeCommand="reminders.list", invokeParamsJSON="{\"status\":\"incomplete\",\"limit\":30}".
+5. phone__get_agenda với {"days": 7} (lịch hẹn + lời nhắc chưa xong, đã đồng bộ sẵn; KHÔNG gọi nodes).
 
 QUY TẮC BẮT BUỘC:
 - Tuyệt đối KHÔNG gọi calendar.add, reminders.add hay bất kỳ công cụ ghi / hỏi người dùng nào.
@@ -22,13 +22,13 @@ Gộp tất cả mục quá hạn và diễn ra hôm nay từ mọi nguồn:
 - `[Sức khỏe]`: lịch tiêm chủng (`vaccines` trạng thái `overdue`/`today`), lịch tái khám, liều thuốc quá giờ (ghi rõ thành viên, tên mũi/nội dung, ngày).
 - `[Danh mục]`: toàn bộ lệnh chạm hoặc sát giá cần thực hiện trong `price_watch.near_orders` (ghi rõ danh mục THP/Ms Phương, mã, chiều Mua/Bán, giá hiện tại vs giá kế hoạch, khối lượng/tài khoản), mã chốt quyền GDKHQ hôm nay trong `price_watch.plan_dividends_urgent` (`days=0`, ghi rõ tỷ lệ/chi tiết), và mọi mục trong `actions`.
 - `[Tài chính]`: thẻ tín dụng hoặc khoản chi quá hạn / đến hạn hôm nay (ghi số tiền, hạn).
-- `[Công việc]` / `[Lịch]`: việc quá hạn hoặc hôm nay từ Zalo/Gmail/Telegram/WhatsApp/Reminders và lịch hẹn hôm nay trên Apple Calendar.
+- `[Công việc]` / `[Lịch]`: việc quá hạn hoặc hôm nay từ Zalo/Gmail/Telegram/WhatsApp/Reminders và lịch hẹn hôm nay.
 Mỗi ý 1 dòng theo dạng: `[Nhãn] Nội dung — Hạn/Chi tiết`.
 
 🟡 **SẮP TỚI TRONG TUẦN**
-Gộp và sắp xếp theo trình tự ngày (sớm trước) cho 2–7 ngày tới (riêng tiêm chủng tới 14 ngày): sự kiện cổ tức sắp về / GDKHQ sắp tới (`events`, `plan_dividends_urgent` với `days > 0`), lịch tiêm chủng / tái khám sắp tới, khoản chi/thu hoặc thẻ tín dụng sắp đến hạn, việc cần làm trong tuần, lịch Apple 3 ngày tới. Mỗi ý ghi rõ ngày và nhãn ngữ cảnh gọn. Không lặp lại mục đã nêu ở mục 🔴.
+Gộp và sắp xếp theo trình tự ngày (sớm trước) cho 2–7 ngày tới (riêng tiêm chủng tới 14 ngày): sự kiện cổ tức sắp về / GDKHQ sắp tới (`events`, `plan_dividends_urgent` với `days > 0`), lịch tiêm chủng / tái khám sắp tới, khoản chi/thu hoặc thẻ tín dụng sắp đến hạn, việc cần làm trong tuần, lịch hẹn 3 ngày tới. Mỗi ý ghi rõ ngày và nhãn ngữ cảnh gọn. Không lặp lại mục đã nêu ở mục 🔴.
 
 📌 **LƯU Ý & CẢNH BÁO**
 Chỉ ghi nếu có điểm cần để mắt: cảnh báo dòng tiền / số dư khả dụng âm, cảnh báo sở hữu hoặc cảnh báo dữ liệu THP, yêu cầu mới chờ xác nhận, việc sức khỏe cần theo dõi thêm (chỉ số ngoài ngưỡng / thuốc bệnh mạn sắp hết).
 
-Cuối cùng, nếu có nguồn nào lỗi/timeout hoặc iPhone đang khóa/offline, ghi gọn đúng 1 dòng: `ℹ️ Chưa đọc được: ...` (nếu đủ hết thì bỏ qua dòng này).
+Cuối cùng, nếu có nguồn nào lỗi/timeout, hoặc `iphone_calendar_synced_at` / `iphone_reminders_synced_at` cũ hơn 2 ngày / chưa đồng bộ, ghi gọn đúng 1 dòng: `ℹ️ Chưa đọc được: ...` (nếu đủ hết thì bỏ qua dòng này).
