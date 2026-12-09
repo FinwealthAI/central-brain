@@ -549,6 +549,58 @@ def systemd_props(unit: str, props: list[str]) -> dict[str, str]:
     return dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
 
 
+PUSH_HOST = "ios-push-relay.openclaw.ai"
+PUSH_DIR = Path("/etc/central-brain/pushrelay")
+
+
+def check_pushrelay(rep: Report, envs: dict[str, str], binds: str) -> None:
+    """Thông báo iPhone: Gateway chỉ tới được relay qua trạm cục bộ, và CA chỉ hợp lệ cho đúng tên relay."""
+    rep.check(envs.get("NODE_EXTRA_CA_CERTS") == str(PUSH_DIR / "ca.crt"),
+              "gateway: chỉ tin thêm CA của trạm chuyển tiếp",
+              f"gateway: NODE_EXTRA_CA_CERTS lạ ({envs.get('NODE_EXTRA_CA_CERTS', 'chưa đặt')}) — cài lại unit")
+    ca = PUSH_DIR / "ca.crt"
+    text = subprocess.run(["openssl", "x509", "-noout", "-text", "-in", str(ca)], capture_output=True, text=True,
+                          check=False).stdout if ca.is_file() else ""
+    nc = re.search(r"Name Constraints: critical\n(.*?)\n\s*(?:X509v3|Signature|Authority|Subject)", text, re.S)
+    rep.check(bool(nc) and nc.group(1).split() == ["Permitted:", f"DNS:{PUSH_HOST}"] and "CA:TRUE, pathlen:0" in text,
+              f"CA trạm chuyển tiếp chỉ hợp lệ cho {PUSH_HOST}",
+              "CA trạm chuyển tiếp thiếu giới hạn tên (nameConstraints) — sudo deploy/pushrelay-certs.sh --renew")
+    keys = sorted(str(k) for k in PUSH_DIR.glob("*.key") if k.name != "leaf.key") if PUSH_DIR.is_dir() else []
+    rep.check(not keys, "khoá CA trạm chuyển tiếp đã xoá", f"còn khoá lạ trong {PUSH_DIR}: {keys} — xoá đi")
+    leaf = PUSH_DIR / "leaf.crt"
+    fresh = leaf.is_file() and subprocess.run(["openssl", "x509", "-checkend", str(30 * 86400), "-noout", "-in",
+                                               str(leaf)], capture_output=True, check=False).returncode == 0
+    rep.check(fresh, "chứng chỉ trạm chuyển tiếp còn hạn > 30 ngày",
+              "chứng chỉ trạm chuyển tiếp sắp/đã hết hạn — sudo deploy/install-units.sh --start")
+    rep.check("/etc/central-brain/gateway-hosts:/etc/hosts" in binds, "gateway: /etc/hosts riêng (relay → 127.0.0.2)",
+              "gateway: thiếu /etc/hosts riêng — thông báo iPhone sẽ đi thẳng ra ngoài (bị chặn) — cài lại unit")
+    hosts = Path("/etc/central-brain/gateway-hosts")
+    lines = [ln.split("#", 1)[0].split() for ln in hosts.read_text(encoding="utf-8").splitlines()] \
+        if hosts.is_file() else []
+    mapped = {ln[0] for ln in lines if PUSH_HOST in ln[1:]}
+    rep.check(mapped == {"127.0.0.2"}, f"{PUSH_HOST} chỉ trỏ về 127.0.0.2 trong /etc/hosts của gateway",
+              f"/etc/hosts của gateway trỏ {PUSH_HOST} về {sorted(mapped) or 'không đâu'}")
+    installed = Path("/usr/local/lib/central-brain/pushrelay.py")
+    same = installed.is_file() and installed.read_bytes() == (ROOT / "deploy" / "pushrelay.py").read_bytes()
+    rep.check(same, "mã trạm chuyển tiếp đã cài khớp deploy/pushrelay.py",
+              "mã trạm chuyển tiếp đã cài khác bản trong repo — sudo deploy/install-units.sh --start")
+    q = systemd_props("central-brain-pushrelay.service", ["DynamicUser", "ProtectHome", "IPAddressDeny",
+                                                          "IPAddressAllow", "CapabilityBoundingSet"])
+    allow = [ipaddress.ip_network(t) for t in q.get("IPAddressAllow", "").split()]
+    # phần riêng của trạm (ngoài drop-in chung: loopback/Tailscale/DNS/Google/…): chỉ dải Cloudflare, không dải nào
+    # rộng hơn /13 (v4) /29 (v6)
+    dropin = Path("/etc/systemd/system/central-brain-.service.d/10-egress.conf")
+    shared = {ipaddress.ip_network(t) for ln in (dropin.read_text(encoding="utf-8").splitlines()
+                                                 if dropin.is_file() else [])
+              if ln.startswith("IPAddressAllow=") for t in ln.split("=", 1)[1].split() if t != "localhost"}
+    wide = [str(n) for n in allow if n not in shared and not n.is_loopback
+            and n.prefixlen < (13 if n.version == 4 else 29)]
+    rep.check(q.get("DynamicUser") == "yes" and q.get("ProtectHome") == "yes" and q.get("CapabilityBoundingSet") == ""
+              and "0.0.0.0/0" in q.get("IPAddressDeny", "") and not wide,
+              "trạm chuyển tiếp: tài khoản tạm, không thấy /home, mạng ra chỉ dải Cloudflare",
+              f"trạm chuyển tiếp: sandbox/mạng sai {wide or ''} — cài lại unit")
+
+
 def check_runtime(rep: Report, env: dict[str, str]) -> None:
     if not Path("/etc/systemd/system/central-brain-gateway.service").exists():
         rep.skip("chưa cài unit systemd (sudo deploy/install-units.sh) — bỏ qua kiểm tra lúc chạy")
@@ -618,7 +670,10 @@ def check_runtime(rep: Report, env: dict[str, str]) -> None:
     else:
         rep.bad("thiếu drop-in egress — chạy lại sudo deploy/install-units.sh")
 
-    units = ["central-brain-guard.path", "central-brain-guard.timer", "central-brain-digest.timer"]
+    check_pushrelay(rep, envs, binds)
+
+    units = ["central-brain-guard.path", "central-brain-guard.timer", "central-brain-digest.timer",
+             "central-brain-pushrelay.socket", "central-brain-cronwatch.timer"]
     if env.get("BACKUP_DIR"):
         units.append("central-brain-backup.timer")
     if env.get("PHONE_INGEST_TOKEN"):

@@ -3,8 +3,8 @@
 [Unit]
 Description=central-brain: OpenClaw gateway (Brain Bot, Gemini qua alias-guard, LM Studio dự phòng)
 Documentation=file://@DIR@/HARDENING.md
-After=network-online.target
-Wants=network-online.target
+After=network-online.target central-brain-pushrelay.socket
+Wants=network-online.target central-brain-pushrelay.socket
 OnFailure=central-brain-notify@%n.service
 StartLimitIntervalSec=600
 StartLimitBurst=5
@@ -23,6 +23,10 @@ Environment=OPENCLAW_NO_AUTO_UPDATE=1 DO_NOT_TRACK=1 CLAWHUB_DISABLE_TELEMETRY=1
 Environment=OPENCLAW_DISABLE_CRON_HOST_EXECUTION=1
 # plugin alias-guard: bảng bí danh (thư mục gắn chỉ đọc bên dưới) + nơi tìm thư viện yaml của OpenClaw
 Environment=CENTRAL_BRAIN_ALIASES=@ALIASES@ OPENCLAW_ENTRY=@OPENCLAW@/openclaw.mjs
+# thông báo iPhone: ios-push-relay.openclaw.ai → trạm chuyển tiếp cục bộ 127.0.0.2 (deploy/pushrelay.py). /etc/hosts riêng
+# của unit này + CA chỉ hợp lệ cho đúng tên đó (nameConstraints, khoá CA đã xoá). Mọi đích khác đi như cũ.
+BindReadOnlyPaths=/etc/central-brain/gateway-hosts:/etc/hosts
+Environment=NODE_EXTRA_CA_CERTS=/etc/central-brain/pushrelay/ca.crt
 ExecStart=@NODE@ @OPENCLAW@/openclaw.mjs gateway run
 Restart=on-failure
 RestartSec=15

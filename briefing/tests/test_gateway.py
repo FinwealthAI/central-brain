@@ -92,9 +92,11 @@ def test_gateway_inject_roundtrip_and_token_redaction():
         try:
             n = await gateway.send(url, secret_token, "Bản tin sáng thử nghiệm", label="Bản tin sáng")
             assert n == 1
-            assert seen[-1]["method"] == "chat.inject"
-            assert seen[-1]["params"]["sessionKey"] == "agent:main:main"
-            assert seen[-1]["params"]["label"] == "Bản tin sáng"
+            inject = next(m for m in seen if m.get("method") == "chat.inject")
+            assert inject["params"]["sessionKey"] == "agent:main:main"
+            assert inject["params"]["label"] == "Bản tin sáng"
+            # sau khi đẩy tin: hỏi danh sách thiết bị để báo iPhone (máy giả không có node → không push)
+            assert seen[-1]["method"] == "node.list"
 
             bad_tok = "w" * 48
             with pytest.raises(gateway.GatewayError) as exc_info:
@@ -105,3 +107,55 @@ def test_gateway_inject_roundtrip_and_token_redaction():
             await srv.wait_closed()
 
     asyncio.run(scenario())
+
+
+def test_alert_phone_sends_generic_text_to_ios_nodes_only():
+    calls: list[tuple[str, dict]] = []
+
+    async def fake_rpc(url, token, method, params, *, timeout=20.0):
+        calls.append((method, params))
+        if method == "node.list":
+            return {"nodes": [
+                {"nodeId": "ip1", "displayName": "iPhone", "platform": "iOS 27.0.0"},
+                {"nodeId": "share", "displayName": "OpenClaw Share", "platform": "iOS 27.0.0"},
+                {"nodeId": "mac", "displayName": "Mac", "platform": "macOS 26"},
+            ]}
+        if params["nodeId"] == "share":
+            raise gateway.GatewayError("Gateway từ chối push.test: node share has no APNs registration (connect iOS node first)")
+        return {"ok": True}
+
+    import pytest as _pytest
+
+    mp = _pytest.MonkeyPatch()
+    mp.setattr(gateway, "_rpc_call", fake_rpc)
+    try:
+        n = anyio.run(lambda: gateway.alert_phone("ws://127.0.0.1:1", "t" * 32, "Báo cáo cuối ngày"))
+    finally:
+        mp.undo()
+    assert n == 1
+    pushes = [p for m, p in calls if m == "push.test"]
+    assert [p["nodeId"] for p in pushes] == ["ip1", "share"]
+    assert pushes[0]["title"] == "Báo cáo cuối ngày"
+    assert pushes[0]["body"] == gateway.ALERT_BODY
+
+
+def test_alert_phone_never_raises(monkeypatch):
+    async def down(*a, **kw):
+        raise gateway.GatewayError("Không kết nối được Gateway")
+
+    monkeypatch.setattr(gateway, "_rpc_call", down)
+    assert anyio.run(lambda: gateway.alert_phone("ws://127.0.0.1:1", "t" * 32, "x")) == 0
+
+
+def test_send_alert_flag(monkeypatch):
+    methods: list[str] = []
+
+    async def fake_rpc(url, token, method, params, *, timeout=20.0):
+        methods.append(method)
+        return {"nodes": []} if method == "node.list" else {"ok": True}
+
+    monkeypatch.setattr(gateway, "_rpc_call", fake_rpc)
+    anyio.run(lambda: gateway.send("ws://127.0.0.1:1", "t" * 32, "tin", alert=False))
+    assert methods == ["chat.inject"]
+    anyio.run(lambda: gateway.send("ws://127.0.0.1:1", "t" * 32, "tin"))
+    assert methods[1:] == ["chat.inject", "node.list"]

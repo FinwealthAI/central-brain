@@ -53,8 +53,11 @@ if [ -n "$(env_get BRAIN_GEMINI_KEY)" ]; then gemini_flag=(--gemini); else echo 
 
 backup_dir="$(env_get BACKUP_DIR)"
 units=(central-brain-gateway.service central-brain-guard.service central-brain-guard.path central-brain-guard.timer
-       central-brain-digest.service central-brain-digest.timer central-brain-notify@.service central-brain-phone.service)
-enable=(central-brain-gateway.service central-brain-guard.path central-brain-guard.timer central-brain-digest.timer)
+       central-brain-digest.service central-brain-digest.timer central-brain-notify@.service central-brain-phone.service
+       central-brain-pushrelay.socket central-brain-pushrelay.service central-brain-cronwatch.service
+       central-brain-cronwatch.timer)
+enable=(central-brain-gateway.service central-brain-guard.path central-brain-guard.timer central-brain-digest.timer
+        central-brain-pushrelay.socket central-brain-cronwatch.timer)
 if [ -n "$(env_get PHONE_INGEST_TOKEN)" ]; then
   sudo -u "$user" mkdir -p -m 700 "$ROOT/data/phone"
   enable+=(central-brain-phone.service)
@@ -86,6 +89,10 @@ else
   echo "! Chưa đặt BACKUP_DIR: bỏ qua unit sao lưu"
 fi
 
+# thông báo iPhone: CA giới hạn tên + /etc/hosts riêng của gateway + mã trạm chuyển tiếp (xem HARDENING.md mục 4b)
+"$ROOT/deploy/pushrelay-certs.sh"
+sudo -u "$user" mkdir -p -m 700 "$ROOT/data/notify"
+
 render() {
   sed -e "s|@USER@|$user|g" -e "s|@GROUP@|$group|g" -e "s|@DIR@|$ROOT|g" -e "s|@NODE@|$node_bin|g" \
       -e "s|@OPENCLAW@|$oc_dir|g" -e "s|@NODE_ROOT@|$node_root|g" -e "s|@BACKUP_DIR@|$backup_dir|g" \
@@ -111,8 +118,10 @@ systemctl daemon-reload
 systemctl enable "${enable[@]}"
 if [ "$start" = 1 ]; then
   if [ -n "$(env_get PHONE_INGEST_TOKEN)" ]; then systemctl restart central-brain-phone.service; fi
+  systemctl stop central-brain-pushrelay.service 2>/dev/null || true
+  systemctl restart central-brain-pushrelay.socket
   systemctl restart central-brain-gateway.service
-  systemctl start central-brain-guard.path central-brain-guard.timer central-brain-digest.timer
+  systemctl start central-brain-guard.path central-brain-guard.timer central-brain-digest.timer central-brain-cronwatch.timer
   [ -n "$backup_dir" ] && systemctl start central-brain-backup.timer
 fi
 echo "OK. Kiểm tra: make hardening   ·   Bật: sudo systemctl restart central-brain-gateway"

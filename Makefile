@@ -18,7 +18,7 @@ test:
 	cd plugins/alias-guard && $(NODE) --test
 
 lint:
-	$(PY) -m pyflakes briefing/brain_briefing briefing/tests deploy/hardening_check.py deploy/egress.py deploy/stage_data.py deploy/privacy_audit.py
+	$(PY) -m pyflakes briefing/brain_briefing briefing/tests deploy/hardening_check.py deploy/egress.py deploy/stage_data.py deploy/privacy_audit.py deploy/pushrelay.py
 	for f in deploy/*.sh; do bash -n "$$f" || exit 1; done
 	@if command -v shellcheck >/dev/null; then shellcheck -x deploy/*.sh; else echo "(bỏ qua shellcheck: chưa cài)"; fi
 

@@ -1,4 +1,5 @@
-"""Gửi bản tin / cảnh báo trực tiếp vào App OpenClaw qua Gateway WebSocket (`chat.inject` trên loopback).
+"""Gửi bản tin / cảnh báo trực tiếp vào App OpenClaw qua Gateway WebSocket (`chat.inject` trên loopback), rồi báo
+iPhone bằng thông báo chung chung (`push.test`).
 
 Không dùng thư viện WebSocket ngoài; chỉ cho phép địa chỉ loopback (`127.0.0.1`, `localhost`, `::1`).
 Token KHÔNG BAO GIỜ xuất hiện trong thông báo lỗi.
@@ -11,6 +12,7 @@ import base64
 import json
 import os
 import struct
+import sys
 from urllib.parse import urlparse
 
 LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
@@ -105,7 +107,7 @@ async def _rpc_call(
             key = base64.b64encode(os.urandom(16)).decode("ascii")
             req = (
                 f"GET {path} HTTP/1.1\r\n"
-                f"Host: {host}:{port}\r\n"
+                f"Host: {f'[{host}]' if ':' in host else host}:{port}\r\n"
                 f"Upgrade: websocket\r\n"
                 f"Connection: Upgrade\r\n"
                 f"Sec-WebSocket-Key: {key}\r\n"
@@ -183,8 +185,9 @@ async def send(
     agent_id: str = "main",
     label: str = "Bản tin",
     timeout: float = 20.0,
+    alert: bool = True,
 ) -> int:
-    """Đẩy nội dung vào phiên chat trên App OpenClaw bằng `chat.inject`. Trả số tin đã gửi (1)."""
+    """Đẩy nội dung vào phiên chat trên App OpenClaw bằng `chat.inject`, rồi (alert) báo iPhone. Trả số tin đã gửi (1)."""
     body = (text or "").strip()
     if not body:
         return 0
@@ -195,4 +198,41 @@ async def send(
         "label": (label or "Bản tin")[:100],
     }
     await _rpc_call(gateway_url, token, "chat.inject", params, timeout=timeout)
+    if alert:
+        await alert_phone(gateway_url, token, params["label"], timeout=timeout)
     return 1
+
+
+ALERT_BODY = "Có tin mới — mở OpenClaw để xem."
+
+
+async def alert_phone(gateway_url: str, token: str, title: str, *, timeout: float = 20.0) -> int:
+    """Báo iPhone có tin mới (APNs qua `push.test` → trạm chuyển tiếp cục bộ → relay OpenClaw → Apple).
+
+    Chỉ gửi TIÊU ĐỀ chung chung (nhãn tin) + câu cố định: nội dung tin không bao giờ rời máy theo đường này.
+    Không bao giờ ném lỗi — tin đã nằm trong chat; báo không được thì chỉ ghi log. Trả số máy đã báo.
+    """
+    try:
+        nodes = (await _rpc_call(gateway_url, token, "node.list", {}, timeout=timeout)).get("nodes") or []
+    except GatewayError as exc:
+        _log(f"không lấy được danh sách thiết bị để báo iPhone: {exc}")
+        return 0
+    sent = 0
+    for node in nodes:
+        node_id = str(node.get("nodeId") or "")
+        if not node_id or not str(node.get("platform") or "").lower().startswith(("ios", "ipados")):
+            continue
+        try:
+            await _rpc_call(gateway_url, token, "push.test",
+                            {"nodeId": node_id, "title": (title or "OpenClaw")[:60], "body": ALERT_BODY},
+                            timeout=timeout)
+            sent += 1
+        except GatewayError as exc:
+            # tiện ích chia sẻ (OpenClaw Share) cũng là node iOS nhưng không đăng ký APNs: bỏ qua im lặng
+            if "no APNs registration" not in str(exc):
+                _log(f"không báo được iPhone ({node.get('displayName') or 'thiết bị'}): {exc}")
+    return sent
+
+
+def _log(msg: str) -> None:
+    print(f"brain-briefing: {msg}", file=sys.stderr, flush=True)

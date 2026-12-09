@@ -117,6 +117,27 @@ và `EGRESS_EXTRA` (Telegram chỉ khi `egress.py --telegram` — mặc định 
 IP finwealth đổi → `make hardening` báo → chạy lại `sudo deploy/install-units.sh`.
 `systemctl status central-brain-gateway` hiện số byte vào/ra (IPAccounting).
 
+### 4b. Thông báo iPhone — trạm chuyển tiếp cục bộ
+
+App iOS chỉ nhận thông báo qua relay của OpenClaw (`ios-push-relay.openclaw.ai`, sau Cloudflare → IP dùng chung với
+mọi site Cloudflare). Mở IP đó cho Gateway = Gateway bị chiếm tới được mọi site Cloudflare. Thay vào đó:
+
+- Unit gateway có `/etc/hosts` riêng (`/etc/central-brain/gateway-hosts`, gắn chỉ đọc): **chỉ** tên relay → `127.0.0.2`.
+  Mọi đích khác (Gemini, finwealth, MCP) đi như cũ; IPAddressDeny của Gateway không đổi.
+- Gateway tin thêm đúng một CA (`NODE_EXTRA_CA_CERTS=/etc/central-brain/pushrelay/ca.crt`) có `nameConstraints`
+  critical = chỉ `ios-push-relay.openclaw.ai`; khoá CA bị xoá ngay sau khi ký (`deploy/pushrelay-certs.sh`) → không ai
+  ký thêm được chứng chỉ cho tên khác mà Gateway tin (OpenSSL từ chối tên ngoài giới hạn — đã thử).
+- `central-brain-pushrelay` (`deploy/pushrelay.py`, thư viện chuẩn Python; socket 127.0.0.2:443 do systemd mở;
+  DynamicUser, không thấy /home, không .env) kết thúc TLS và **chỉ** chuyển tiếp `POST /v1/push/send`, Host đúng tên
+  relay, JSON ≤ 4 KB đúng khuôn yêu cầu thông báo (relayHandle/pushType/priority/payload), ≤ 10 lần/phút, chỉ 5 header
+  Gateway dùng (ASCII, ≤ 1 KB), tới đích **cố định trong mã** (kiểm chứng chỉ bằng kho
+  CA hệ thống, bỏ IP không công khai). Mạng ra của riêng trạm: dải IP Cloudflare.
+- Nội dung thông báo do `brain-briefing` đặt: nhãn tin + câu cố định "Có tin mới — mở OpenClaw để xem." — không kèm
+  nội dung (`gateway.alert_phone`). Tin vào chat bằng `chat.inject` (báo cáo cuối ngày, sức khoẻ, cảnh báo) và lượt
+  tác vụ định kỳ của OpenClaw (`brain-briefing cron-notify`, timer 3 phút, mốc ở `data/notify/cron.json`).
+- Kiểm tra: `make hardening` (CA giới hạn tên, không còn khoá CA, hosts riêng, mã đã cài khớp repo, sandbox trạm).
+  Chứng chỉ trạm hết hạn sau ~800 ngày: `install-units.sh` tự cấp lại khi còn < 30 ngày.
+
 ## 5. Thử nghiệm chấp nhận (làm khi cài xong và sau mỗi lần nâng cấp)
 
 | # | Thử | Mong đợi |
@@ -172,6 +193,9 @@ IP finwealth đổi → `make hardening` báo → chạy lại `sudo deploy/inst
   chỉ còn nếu chính mã OpenClaw bị chiếm.
 - **Sao lưu** (`deploy/backup.sh`, mã của mình, không chạy dữ liệu ngoài) vẫn `ProtectHome=read-only`: cần đọc `.env`
   và có thể đọc file passphrase gpg trong /home. Gateway, bản tin, guard thì không thấy /home.
+- **Thông báo iPhone qua relay OpenClaw → Apple**: Gateway bị chiếm hoàn toàn có thể nhét chữ vào tiêu đề/nội dung
+  thông báo tới chính iPhone của chủ (payload APNs ≤ 4 KB, ≤ 10 lần/phút qua trạm chuyển tiếp) — relay và Apple thấy phần chữ đó.
+  Bình thường chỉ có nhãn tin + câu cố định (mục 4b).
 - **Node.js**: cần 24.22.1+ hoặc 26.12.1+ (bản thấp hơn tin chứng chỉ của khoá eMudhra bị lộ, 10/2026).
 - **Token MCP chỉ đọc là do server kia thực thi**: comm-radar/health (`MCP_READ_TOKEN`) và ví (token không `--write`)
   không đăng ký tool ghi cho token đó — đã thử trực tiếp: token đầy đủ → `make tokens` ✗. Nếu ai đó đặt nhầm token

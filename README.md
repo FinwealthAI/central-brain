@@ -41,6 +41,10 @@ chặn. **Báo cáo cuối ngày 21:00** (`brain-briefing digest`): bộ nhớ /
 liệu lên lúc đang mở khoá ([hướng dẫn](docs/phim-tat-iphone.md)), cộng Google Calendar qua iCal bí mật. Agent chỉ đọc
 lịch + lời nhắc (`phone__get_agenda`); số sức khoẻ không qua LLM — code tự gửi vào App.
 
+**Thông báo iPhone**: có tin mới trong chat (bản tin sáng, báo cáo cuối ngày, sức khoẻ, cảnh báo) → iPhone hiện thông
+báo chung chung "Có tin mới — mở OpenClaw để xem", không kèm nội dung. Đi qua trạm chuyển tiếp cục bộ để Gateway vẫn
+bị khoá mạng ([HARDENING.md mục 4b](HARDENING.md)).
+
 An ninh: đọc [HARDENING.md](HARDENING.md) — mô hình đe doạ, guard chống đầu độc bộ nhớ, giới hạn mạng, thử nghiệm.
 
 ## Cấu trúc

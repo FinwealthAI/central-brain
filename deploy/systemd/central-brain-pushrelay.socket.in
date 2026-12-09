@@ -1,0 +1,13 @@
+# Trạm chuyển tiếp thông báo iPhone (deploy/pushrelay.py): nghe 127.0.0.2:443 — Gateway thấy đây là
+# ios-push-relay.openclaw.ai (qua /etc/hosts riêng của unit gateway). systemd mở cổng 443, dịch vụ không cần quyền root.
+[Unit]
+Description=central-brain: cổng trạm chuyển tiếp thông báo iPhone
+
+[Socket]
+ListenStream=127.0.0.2:443
+FreeBind=yes
+Accept=no
+Backlog=16
+
+[Install]
+WantedBy=sockets.target

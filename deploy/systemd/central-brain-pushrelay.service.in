@@ -1,0 +1,50 @@
+# Trạm chuyển tiếp thông báo iPhone: CHỈ POST /v1/push/send (JSON ≤ 4 KB đúng khuôn), ≤ 10 lần/phút tới ios-push-relay.openclaw.ai.
+# Tài khoản tạm (DynamicUser), không thấy /home, không có .env. Mạng ra: drop-in chung (IPAddressDeny=any) + dải IP
+# Cloudflare bên dưới — đích cố định trong mã nên mở dải này cho riêng trạm không mở đường nào cho Gateway.
+[Unit]
+Description=central-brain: trạm chuyển tiếp thông báo iPhone
+Requires=central-brain-pushrelay.socket
+OnFailure=central-brain-notify@%n.service
+
+[Service]
+Type=simple
+DynamicUser=yes
+ExecStart=/usr/bin/python3 -I /usr/local/lib/central-brain/pushrelay.py
+LoadCredential=cert:/etc/central-brain/pushrelay/leaf.crt
+LoadCredential=key:/etc/central-brain/pushrelay/leaf.key
+Restart=on-failure
+RestartSec=10
+# dải IP Cloudflare công bố tại cloudflare.com/ips (relay chạy sau Cloudflare)
+IPAddressAllow=173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18
+IPAddressAllow=190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13
+IPAddressAllow=104.24.0.0/14 172.64.0.0/13 131.0.72.0/22
+IPAddressAllow=2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+MemoryMax=96M
+TasksMax=16
+ProtectHome=yes
+ProtectSystem=strict
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateUsers=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+NoNewPrivileges=yes
+RemoveIPC=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+UMask=0077

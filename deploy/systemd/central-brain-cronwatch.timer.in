@@ -1,0 +1,11 @@
+# Mỗi 3 phút hỏi Gateway tác vụ định kỳ nào vừa chạy xong → báo iPhone (một lần cho mỗi lượt chạy).
+[Unit]
+Description=central-brain: canh tác vụ định kỳ để báo iPhone
+
+[Timer]
+OnCalendar=*:0/3
+AccuracySec=30s
+Unit=central-brain-cronwatch.service
+
+[Install]
+WantedBy=timers.target

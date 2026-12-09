@@ -7,6 +7,7 @@ Bản tin sáng KHÔNG ở đây: chạy bằng cron của OpenClaw trên agent 
   brain-briefing check-tokens [--expect TÊN ...]     token MCP phải CHỈ ĐỌC và có đủ tool bản tin cần
   brain-briefing notify "<nội dung>"                 đẩy cảnh báo hệ thống vào App OpenClaw
   brain-briefing phone-serve                         nhận dữ liệu iPhone đẩy lên + MCP lịch/lời nhắc (chỉ đọc)
+  brain-briefing cron-notify                         báo iPhone khi tác vụ định kỳ OpenClaw vừa gửi tin vào chat
 
 Tuỳ chọn chung: --env-file .env (đọc KEY=VALUE, không chạy shell), --sources sources.toml.
 Mã thoát: 0 xong; 1 lỗi (gửi không được, token có quyền ghi, cấu hình sai); 2 sai cách dùng.
@@ -160,6 +161,23 @@ async def _notify(settings: Settings, text: str) -> int:
     return 0
 
 
+async def _cron_notify(settings: Settings) -> int:
+    from . import cronwatch
+
+    try:
+        names = await cronwatch.run(settings.gateway_url, settings.gateway_token, settings.notify_dir / "cron.json")
+    except gateway.GatewayError as exc:
+        # timer chạy mỗi 3 phút: Gateway tắt thì chỉ ghi log, không báo lỗi dồn dập
+        log(f"cron-notify: {exc}")
+        return 0
+    except OSError as exc:
+        log(f"cron-notify: không ghi được mốc: {exc}")
+        return 1
+    if names:
+        log("cron-notify: đã báo iPhone — " + ", ".join(names))
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="brain-briefing", description=__doc__.split("\n", 1)[0])
     p.add_argument("--env-file", type=Path, help="đọc biến từ file .env (đè biến cùng tên trong môi trường, như systemd)")
@@ -174,6 +192,7 @@ def parser() -> argparse.ArgumentParser:
     nt = sub.add_parser("notify", help="đẩy cảnh báo hệ thống vào App OpenClaw")
     nt.add_argument("message", help="nội dung cảnh báo")
     sub.add_parser("phone-serve", help="nhận dữ liệu iPhone + MCP lịch/lời nhắc")
+    sub.add_parser("cron-notify", help="báo iPhone khi tác vụ định kỳ OpenClaw vừa gửi tin")
     return p
 
 
@@ -198,6 +217,8 @@ def main(argv: list[str] | None = None) -> int:
             return _digest(settings, dry_run=args.dry_run)
         if args.command == "check-tokens":
             return anyio.run(_check_tokens, settings, args.expect)
+        if args.command == "cron-notify":
+            return anyio.run(_cron_notify, settings)
         if args.command == "notify":
             return anyio.run(_notify, settings, args.message)
         return _guard(settings)
