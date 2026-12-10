@@ -55,9 +55,9 @@ backup_dir="$(env_get BACKUP_DIR)"
 units=(central-brain-gateway.service central-brain-guard.service central-brain-guard.path central-brain-guard.timer
        central-brain-digest.service central-brain-digest.timer central-brain-notify@.service central-brain-phone.service
        central-brain-pushrelay.socket central-brain-pushrelay.service central-brain-cronwatch.service
-       central-brain-cronwatch.timer)
+       central-brain-cronwatch.timer central-brain-proactive.service central-brain-proactive.timer)
 enable=(central-brain-gateway.service central-brain-guard.path central-brain-guard.timer central-brain-digest.timer
-        central-brain-pushrelay.socket central-brain-cronwatch.timer)
+        central-brain-pushrelay.socket central-brain-cronwatch.timer central-brain-proactive.timer)
 if [ -n "$(env_get PHONE_INGEST_TOKEN)" ]; then
   sudo -u "$user" mkdir -p -m 700 "$ROOT/data/phone"
   enable+=(central-brain-phone.service)
@@ -121,7 +121,8 @@ if [ "$start" = 1 ]; then
   systemctl stop central-brain-pushrelay.service 2>/dev/null || true
   systemctl restart central-brain-pushrelay.socket
   systemctl restart central-brain-gateway.service
-  systemctl start central-brain-guard.path central-brain-guard.timer central-brain-digest.timer central-brain-cronwatch.timer
+  systemctl start central-brain-guard.path central-brain-guard.timer central-brain-digest.timer central-brain-cronwatch.timer \
+    central-brain-proactive.timer
   [ -n "$backup_dir" ] && systemctl start central-brain-backup.timer
 fi
 echo "OK. Kiểm tra: make hardening   ·   Bật: sudo systemctl restart central-brain-gateway"

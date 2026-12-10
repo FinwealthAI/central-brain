@@ -8,6 +8,7 @@ Bản tin sáng KHÔNG ở đây: chạy bằng cron của OpenClaw trên agent 
   brain-briefing notify "<nội dung>"                 đẩy cảnh báo hệ thống vào App OpenClaw
   brain-briefing phone-serve                         nhận dữ liệu iPhone đẩy lên + MCP lịch/lời nhắc (chỉ đọc)
   brain-briefing cron-notify                         báo iPhone khi tác vụ định kỳ OpenClaw vừa gửi tin vào chat
+  brain-briefing proactive                           nhắc chủ động (code thuần): sắp đến hạn, trùng lịch, tiền về THP…
 
 Tuỳ chọn chung: --env-file .env (đọc KEY=VALUE, không chạy shell), --sources sources.toml.
 Mã thoát: 0 xong; 1 lỗi (gửi không được, token có quyền ghi, cấu hình sai); 2 sai cách dùng.
@@ -178,6 +179,22 @@ async def _cron_notify(settings: Settings) -> int:
     return 0
 
 
+async def _proactive(settings: Settings, dry_run: bool) -> int:
+    from . import proactive
+
+    servers, _ = sources.load(settings.sources)
+    now = datetime.now(ZoneInfo(settings.timezone))
+    try:
+        sent = await proactive.run(servers, settings, now, proactive.Policy.from_env(os.environ),
+                                   lambda text: _to_names(settings, text), dry_run=dry_run)
+    except OSError as exc:
+        log(f"proactive: không ghi được trạng thái: {exc}")
+        return 1
+    if sent:
+        log(f"proactive: đã gửi {sent} tin")
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="brain-briefing", description=__doc__.split("\n", 1)[0])
     p.add_argument("--env-file", type=Path, help="đọc biến từ file .env (đè biến cùng tên trong môi trường, như systemd)")
@@ -193,6 +210,8 @@ def parser() -> argparse.ArgumentParser:
     nt.add_argument("message", help="nội dung cảnh báo")
     sub.add_parser("phone-serve", help="nhận dữ liệu iPhone + MCP lịch/lời nhắc")
     sub.add_parser("cron-notify", help="báo iPhone khi tác vụ định kỳ OpenClaw vừa gửi tin")
+    pa = sub.add_parser("proactive", help="nhắc chủ động: sắp đến hạn, trùng lịch, ngày đặc biệt, tiền về THP")
+    pa.add_argument("--dry-run", action="store_true", help="in các mục tìm được, không gửi, không ghi trạng thái")
     return p
 
 
@@ -219,6 +238,8 @@ def main(argv: list[str] | None = None) -> int:
             return anyio.run(_check_tokens, settings, args.expect)
         if args.command == "cron-notify":
             return anyio.run(_cron_notify, settings)
+        if args.command == "proactive":
+            return anyio.run(_proactive, settings, args.dry_run)
         if args.command == "notify":
             return anyio.run(_notify, settings, args.message)
         return _guard(settings)

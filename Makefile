@@ -1,7 +1,7 @@
 # central-brain — lệnh thường dùng. Thứ tự lần đầu trên tinphan-pc:
 #   make venv → deploy/install-openclaw.sh → cp .env.example .env (điền, chmod 600) → make init → make check
 #   → sudo deploy/install-units.sh --start → make hardening → make egress-test
-.PHONY: venv test lint init check tokens hardening dry-digest guard backup egress-test
+.PHONY: venv test lint init check tokens hardening dry-digest dry-proactive guard backup egress-test
 
 PY := briefing/.venv/bin/python
 # CENTRAL_BRAIN_DIR tường minh: không phụ thuộc nơi cài gói briefing
@@ -39,6 +39,10 @@ hardening:
 # xem thử báo cáo cuối ngày (không gửi, không dời mốc)
 dry-digest:
 	$(BIN) --env-file .env digest --dry-run
+
+# xem thử nhắc chủ động (không gửi, không ghi trạng thái)
+dry-proactive:
+	$(BIN) --env-file .env proactive --dry-run
 
 guard:
 	$(BIN) --env-file .env guard

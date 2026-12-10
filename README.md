@@ -37,6 +37,16 @@ mọi lượt chat; nội dung yêu cầu mẫu ở `config/morning-cron-prompt.
 chặn. **Báo cáo cuối ngày 21:00** (`brain-briefing digest`): bộ nhớ / tính cách / ghi chú agent đã đổi, nguyên văn,
 ⚠ cho những lần ghi ngay sau khi agent đọc dữ liệu người khác.
 
+**Nhắc chủ động** (`brain-briefing proactive`, timer 5 phút, code thuần không LLM). Gửi ngay: việc comm-radar có hạn
+trong 5 giờ tới; hai lịch trùng giờ (nhắc đừng nhận thêm lịch vào khung đó); 12:00 ngày thường tiền cổ tức về hôm nay
+mà chưa thấy nhắn soạn chứng từ rút trong Zalo Linh / Viber "THP Team Cu li" (`PROACTIVE_CASH_CHATS`, chat phải bật
+"Ra MCP" trong comm-radar); 15:00 tiền/CP cổ tức THP về hôm nay hoặc đã về mà DB chưa ghi (trước khi chạy báo cáo THP).
+**Tin tối 21:00**, chỉ gửi khi có mục: việc tồn hôm nay (comm-radar hạn tới hết hôm nay, lời nhắc iPhone tới hạn), sinh
+nhật / giỗ / cưới trong lịch trước 3 ngày, tin duyệt bồi thường bảo hiểm (gợi ý ghi vào private-finance), tin gấp vượt
+giới hạn. Giờ yên lặng 22:00–07:00 giữ tin gấp tới 07:00; tối đa 8 tin gấp/ngày (`PROACTIVE_QUIET_HOURS=22:00-07:00`,
+`PROACTIVE_DAILY_MAX=8` trong .env).
+Mỗi điều kiện báo một lần (`data/notify/proactive.json`). Xem thử: `make dry-proactive`.
+
 **Lịch, lời nhắc, sức khoẻ khi iPhone khoá** (`brain-briefing phone-serve`, 127.0.0.1:8720): Phím tắt iPhone đẩy dữ
 liệu lên lúc đang mở khoá ([hướng dẫn](docs/phim-tat-iphone.md)), cộng Google Calendar qua iCal bí mật. Agent chỉ đọc
 lịch + lời nhắc (`phone__get_agenda`); số sức khoẻ không qua LLM — code tự gửi vào App.
@@ -91,6 +101,7 @@ khi bật Gemini.
 | Trạng thái | `systemctl status central-brain-gateway` · `systemctl list-timers 'central-brain-*'` |
 | Log | `journalctl -u central-brain-gateway -f` · `journalctl -u 'central-brain-briefing@*'` |
 | Bản tin sáng | App OpenClaw → Automations → "Bản tóm tắt buổi sáng" (chạy ngay / sửa giờ) |
+| Nhắc chủ động | xem thử (không gửi): `make dry-proactive` · log: `journalctl -u central-brain-proactive` |
 | Báo cáo cuối ngày ngay | `sudo systemctl start central-brain-digest` · xem thử: `make dry-digest` |
 | Thẻ duyệt | App hiện thẻ khi agent muốn hành động; không thấy thẻ thì gõ `/approve <mã>`. Log: `journalctl -u central-brain-gateway \| grep "alias-guard: \(xin duyệt\|CHẶN\)"` |
 | Sửa quy tắc / nhân cách | sửa `persona/*.md` (guard áp dụng trong vài giây, báo ✓). AGENTS/TOOLS/HEARTBEAT/BOOTSTRAP: agent không sửa được; SOUL/USER/IDENTITY: agent tự cập nhật được, bản chủ sửa ở persona/ đè lên |

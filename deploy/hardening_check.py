@@ -673,7 +673,7 @@ def check_runtime(rep: Report, env: dict[str, str]) -> None:
     check_pushrelay(rep, envs, binds)
 
     units = ["central-brain-guard.path", "central-brain-guard.timer", "central-brain-digest.timer",
-             "central-brain-pushrelay.socket", "central-brain-cronwatch.timer"]
+             "central-brain-pushrelay.socket", "central-brain-cronwatch.timer", "central-brain-proactive.timer"]
     if env.get("BACKUP_DIR"):
         units.append("central-brain-backup.timer")
     if env.get("PHONE_INGEST_TOKEN"):

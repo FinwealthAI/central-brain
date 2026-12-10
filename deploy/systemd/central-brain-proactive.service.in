@@ -1,0 +1,44 @@
+# Nhắc chủ động — code thuần, KHÔNG LLM: đọc MCP chỉ đọc (comm-radar, phone, thp), điều kiện thật mới gửi vào App
+# OpenClaw (+ thông báo iPhone chung chung). Giờ yên lặng + giới hạn tin/ngày: briefing/brain_briefing/proactive.py.
+[Unit]
+Description=central-brain: nhắc chủ động
+
+[Service]
+Type=oneshot
+User=@USER@
+Group=@GROUP@
+WorkingDirectory=@DIR@
+EnvironmentFile=@DIR@/.env
+Environment=CENTRAL_BRAIN_DIR=@DIR@ CENTRAL_BRAIN_ALIASES=@ALIASES@
+ExecStart=@DIR@/briefing/.venv/bin/python -I -m brain_briefing proactive
+TimeoutStartSec=2min
+# cần token gateway + token chỉ đọc comm-radar/phone/thp: bỏ các khoá khác
+UnsetEnvironment=BRAIN_GEMINI_KEY FINWEALTH_MCP_TOKEN PRIVATE_FINANCE_MCP_TOKEN HEALTH_MCP_TOKEN PHONE_INGEST_TOKEN GOOGLE_CALENDAR_ICS_URLS TELEGRAM_BOT_TOKEN
+ProtectHome=tmpfs
+BindReadOnlyPaths=@DIR@/briefing -@ALIASES@
+BindPaths=@DIR@/data/notify
+ReadWritePaths=@DIR@/data/notify
+MemoryDenyWriteExecute=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RemoveIPC=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+UMask=0077
