@@ -94,7 +94,9 @@ def test_gateway_inject_roundtrip_and_token_redaction():
             assert n == 1
             inject = next(m for m in seen if m.get("method") == "chat.inject")
             assert inject["params"]["sessionKey"] == "agent:main:main"
-            assert inject["params"]["label"] == "Bản tin sáng"
+            msg = inject["params"]["message"]
+            assert "label" not in inject["params"]
+            assert msg.startswith("---\n\n### Bản tin sáng — ") and msg.endswith("\n\nBản tin sáng thử nghiệm")
             # sau khi đẩy tin: hỏi danh sách thiết bị để báo iPhone (máy giả không có node → không push)
             assert seen[-1]["method"] == "node.list"
 
@@ -136,7 +138,14 @@ def test_alert_phone_sends_generic_text_to_ios_nodes_only():
     pushes = [p for m, p in calls if m == "push.test"]
     assert [p["nodeId"] for p in pushes] == ["ip1", "share"]
     assert pushes[0]["title"] == "Báo cáo cuối ngày"
-    assert pushes[0]["body"] == gateway.ALERT_BODY
+    assert pushes[0]["body"] == "Báo cáo hôm nay đã sẵn sàng."
+
+
+def test_alert_body_per_label_falls_back_to_generic():
+    assert gateway.alert_body("Sức khoẻ") == "Có số liệu sức khoẻ mới."
+    assert gateway.alert_body("Cảnh báo hệ thống") == "Hệ thống có lỗi cần xem."
+    assert gateway.alert_body("Bản tin") == gateway.ALERT_BODY
+    assert gateway.alert_body("") == gateway.ALERT_BODY
 
 
 def test_alert_phone_never_raises(monkeypatch):
@@ -159,3 +168,9 @@ def test_send_alert_flag(monkeypatch):
     assert methods == ["chat.inject"]
     anyio.run(lambda: gateway.send("ws://127.0.0.1:1", "t" * 32, "tin"))
     assert methods[1:] == ["chat.inject", "node.list"]
+
+
+def test_headed_has_rule_title_and_vietnamese_date():
+    from datetime import datetime
+    out = gateway.headed("Báo cáo cuối ngày", "nội dung", datetime(2026, 12, 10, 21, 0))
+    assert out == "---\n\n### Báo cáo cuối ngày — Thứ Năm 10/12 · 21:00\n\nnội dung"

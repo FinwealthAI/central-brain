@@ -13,6 +13,7 @@ import json
 import os
 import struct
 import sys
+from datetime import datetime
 from urllib.parse import urlparse
 
 LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
@@ -176,6 +177,16 @@ async def _rpc_call(
         raise GatewayError(f"Không kết nối được Gateway {host}:{port} ({type(exc).__name__})") from exc
 
 
+WEEKDAYS = ("Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật")
+
+
+def headed(label: str, text: str, now: datetime | None = None) -> str:
+    """Tách tin khỏi tin trước trong app: đường kẻ + tiêu đề có ngày giờ (app vẽ markdown)."""
+    now = now or datetime.now()
+    stamp = f"{WEEKDAYS[now.weekday()]} {now:%d/%m} · {now:%H:%M}"
+    return f"---\n\n### {label} — {stamp}\n\n{text}"
+
+
 async def send(
     gateway_url: str,
     token: str,
@@ -191,25 +202,41 @@ async def send(
     body = (text or "").strip()
     if not body:
         return 0
+    label = (label or "Bản tin")[:100]
+    # không dùng `label` của chat.inject (chỉ thêm "[nhãn]" chữ thường): tự đặt tiêu đề + đường kẻ cho dễ tách tin
     params = {
         "sessionKey": (session_key or "agent:main:main").strip(),
         "agentId": (agent_id or "main").strip(),
-        "message": body,
-        "label": (label or "Bản tin")[:100],
+        "message": headed(label, body),
     }
     await _rpc_call(gateway_url, token, "chat.inject", params, timeout=timeout)
     if alert:
-        await alert_phone(gateway_url, token, params["label"], timeout=timeout)
+        await alert_phone(gateway_url, token, label, timeout=timeout)
     return 1
 
 
 ALERT_BODY = "Có tin mới — mở OpenClaw để xem."
+CRON_ALERT_BODY = "Tác vụ định kỳ đã chạy xong — mở OpenClaw để xem."
+# Dòng mô tả cố định theo LOẠI tin (nhãn): biết là tin gì mà nội dung vẫn không rời máy
+ALERT_BODIES = {
+    "Báo cáo cuối ngày": "Báo cáo hôm nay đã sẵn sàng.",
+    "Nhắc chủ động": "Có việc cần bạn để ý.",
+    "Sức khoẻ": "Có số liệu sức khoẻ mới.",
+    "Cảnh báo hệ thống": "Hệ thống có lỗi cần xem.",
+    "Cảnh báo guard": "Workspace của bot có thay đổi cần xem.",
+}
 
 
-async def alert_phone(gateway_url: str, token: str, title: str, *, timeout: float = 20.0) -> int:
+def alert_body(title: str) -> str:
+    return ALERT_BODIES.get((title or "").strip(), ALERT_BODY)
+
+
+async def alert_phone(gateway_url: str, token: str, title: str, *, body: str | None = None,
+                      timeout: float = 20.0) -> int:
     """Báo iPhone có tin mới (APNs qua `push.test` → trạm chuyển tiếp cục bộ → relay OpenClaw → Apple).
 
-    Chỉ gửi TIÊU ĐỀ chung chung (nhãn tin) + câu cố định: nội dung tin không bao giờ rời máy theo đường này.
+    Chỉ gửi TIÊU ĐỀ chung chung (nhãn tin) + câu mô tả cố định theo loại tin (`ALERT_BODIES`, hoặc `body`
+    do mã gọi tự đặt, cũng phải là câu cố định): nội dung tin không bao giờ rời máy theo đường này.
     Không bao giờ ném lỗi — tin đã nằm trong chat; báo không được thì chỉ ghi log. Trả số máy đã báo.
     """
     try:
@@ -224,7 +251,7 @@ async def alert_phone(gateway_url: str, token: str, title: str, *, timeout: floa
             continue
         try:
             await _rpc_call(gateway_url, token, "push.test",
-                            {"nodeId": node_id, "title": (title or "OpenClaw")[:60], "body": ALERT_BODY},
+                            {"nodeId": node_id, "title": (title or "OpenClaw")[:60], "body": (body or alert_body(title))[:120]},
                             timeout=timeout)
             sent += 1
         except GatewayError as exc:

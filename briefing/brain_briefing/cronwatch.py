@@ -74,5 +74,5 @@ async def run(gateway_url: str, token: str, state_file: Path, now_ms: int | None
     if new_state != state:
         save_state(state_file, new_state)
     for name in names:
-        await gateway.alert_phone(gateway_url, token, name)
+        await gateway.alert_phone(gateway_url, token, name, body=gateway.CRON_ALERT_BODY)
     return names
