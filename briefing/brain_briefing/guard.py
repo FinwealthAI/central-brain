@@ -149,6 +149,24 @@ def _short_diff(text: str, limit: int = MEMORY_DIFF_CHARS) -> str:
     return out if len(out) <= limit else out[: limit - 1].rstrip() + "…"
 
 
+def _readable_diff(text: str, limit: int) -> str:
+    """Diff git → dòng dễ đọc trên App (App vẽ markdown: "-"/"+" đầu dòng thành gạch đầu dòng, dễ hiểu nhầm).
+    ➖ = dòng bị xoá, ➕ = dòng thêm; bỏ dòng ngữ cảnh và tiêu đề @@."""
+    out: list[str] = []
+    for ln in text.splitlines():
+        if ln.startswith("diff --git "):
+            out.append(f"📄 {ln.rsplit(' b/', 1)[-1]}")
+        elif ln.startswith(("index ", "--- ", "+++ ", "new file mode", "deleted file mode", "@@", "\\")):
+            continue
+        elif ln[:1] in "+-":
+            body = ln[1:].strip()
+            body = body[2:] if body.startswith(("- ", "* ")) else body
+            if body:
+                out.append(f"{'➕' if ln[0] == '+' else '➖'} {body}")
+    text = "\n".join(out)
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
 def _quarantine_forbidden(ws: Path, quarantine: _Quarantine) -> None:
     # không phân biệt hoa/thường: git luôn từ chối đường dẫn ".GIT/…" → `git add` lỗi
     for root, dirs, files in os.walk(ws):
@@ -302,9 +320,9 @@ def _digest_text(store: GitStore, base: str, head: str, tainted: set[str], now: 
     if mind:
         lines.append(f"🧠 Bộ nhớ & tính cách ({len(mind)} file):")
         lines += [f"  {st} {p}{' ⚠' if p in tainted else ''}" for st, p in mind]
-        diff = _short_diff(store.diff(base, head, tuple(p for _, p in mind)), DIGEST_DIFF_CHARS)
+        diff = _readable_diff(store.diff(base, head, tuple(p for _, p in mind)), DIGEST_DIFF_CHARS)
         if diff:
-            lines.append(diff)
+            lines.append("(➕ thêm · ➖ xoá)\n" + diff)
         if any(p in tainted for _, p in mind):
             lines.append("⚠ = ghi ngay sau khi trợ lý đọc tin của người khác (comm-radar, tin tức). Đọc kỹ: điều gì "
                          "không phải bạn dặn thì nhờ trợ lý xoá, hoặc sửa tay.")

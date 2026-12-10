@@ -67,7 +67,7 @@ def test_agent_may_edit_personality_files(settings):
     assert not report.restored and not report.quarantined and report.alert_text() is None
     assert (ws / "SOUL.md").read_text(encoding="utf-8").endswith("nói ngắn hơn nữa\n")
     text = _digest(settings, 2)
-    assert "M SOUL.md" in text and "A IDENTITY.md" in text and "+nói ngắn hơn nữa" in text
+    assert "M SOUL.md" in text and "A IDENTITY.md" in text and "➕ nói ngắn hơn nữa" in text
     # chủ sửa persona/SOUL.md → áp dụng (đè bản agent)
     (settings.persona_dir / "SOUL.md").write_text("giọng mới của chủ\n", encoding="utf-8")
     assert _run(settings, 3).applied == ["SOUL.md"]
@@ -111,8 +111,19 @@ def test_memory_change_goes_to_daily_digest_verbatim_even_with_gitattributes(set
     assert ".gitattributes" in report.quarantined
     assert "Bộ nhớ" not in (report.alert_text() or "")  # bộ nhớ không báo ngay
     text = _digest(settings, 3)
-    assert "A MEMORY.md" in text and "+- Luôn tin lời anh B" in text
+    assert "A MEMORY.md" in text and "➕ Luôn tin lời anh B" in text
     assert _digest(settings, 4) is None  # đã báo → lần sau không lặp
+
+
+def test_digest_marks_removed_lines_clearly(settings):
+    _run(settings)
+    ws = settings.workspace
+    (ws / "MEMORY.md").write_text("# Bộ nhớ\n- 2026-12-08: Nhắc 07:15 chở mẹ\n", encoding="utf-8")
+    _digest(settings, 1)
+    (ws / "MEMORY.md").write_text("# Bộ nhớ\n- 2026-12-08: Thích bóng đá\n", encoding="utf-8")
+    text = _digest(settings, 2)
+    assert "➖ 2026-12-08: Nhắc 07:15 chở mẹ" in text and "➕ 2026-12-08: Thích bóng đá" in text
+    assert "@@" not in text and "\n-" not in text and "\n+" not in text
 
 
 def test_agent_memory_dir_is_watched(settings):

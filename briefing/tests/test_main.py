@@ -77,7 +77,7 @@ def test_digest_sends_once_then_nothing(run, monkeypatch, settings, capsys):
     assert run("digest", "--dry-run") == 0 and sent == []
     assert "main/MEMORY.md" in capsys.readouterr().out
     assert run("digest") == 0 and len(sent) == 1
-    assert "📒 Báo cáo cuối ngày" in sent[0] and "+- Boss thích cà phê" in sent[0]
+    assert "📒 Báo cáo cuối ngày" in sent[0] and "➕ Boss thích cà phê" in sent[0]
     assert run("digest") == 0 and len(sent) == 1  # không đổi → không gửi
 
 
