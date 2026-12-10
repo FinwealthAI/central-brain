@@ -48,10 +48,22 @@ test("ghi không rõ đường dẫn → hỏi", () => {
   assert.deepEqual(workspacePath({}, WS), []);
 });
 
-test("hành động: lệnh iPhone ghi, tool MCP ghi, tool lạ → thẻ duyệt", () => {
-  const add = decide("nodes", { action: "invoke", invokeCommand: "reminders.add" }, { workspace: WS });
-  assert.equal(add.kind, "approve");
-  assert.match(add.title, /reminders\.add/);
+test("iPhone: lời nhắc/lịch của chủ → chạy thẳng khi lượt sạch; đã đọc dữ liệu người khác → thẻ duyệt", () => {
+  for (const cmd of ["reminders.add", "calendar.add"]) {
+    assert.equal(decide("nodes", { action: "invoke", invokeCommand: cmd }, { workspace: WS }).kind, "allow");
+    const t = decide("nodes", { action: "invoke", invokeCommand: cmd }, { workspace: WS, taint: ["comm-radar"] });
+    assert.equal(t.kind, "approve");
+    assert.match(t.title, new RegExp(cmd.replace(".", "\\.")));
+    assert.match(t.reason, /comm-radar/);
+  }
+  assert.equal(decide("nodes", { action: "invoke", command: "reminders.add" }, { taint: ["phone"] }).kind, "approve");
+});
+
+test("hành động: lệnh iPhone khác, tool MCP ghi, tool lạ → thẻ duyệt", () => {
+  const other = decide("nodes", { action: "invoke", invokeCommand: "contacts.add" }, { workspace: WS });
+  assert.equal(other.kind, "approve");
+  assert.match(other.title, /contacts\.add/);
+  assert.equal(decide("nodes", { action: "location_get" }).kind, "approve");
   assert.equal(decide("thp__create_plan", { code: "HPG" }).kind, "approve");
   assert.equal(decide("some_new_tool", {}).kind, "approve");
 });

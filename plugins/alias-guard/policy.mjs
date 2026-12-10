@@ -30,6 +30,8 @@ const FILE_WRITE_TOOLS = new Set(["write", "edit"]);
 // Lệnh iPhone (tool nodes, action=invoke) chỉ đọc
 export const NODE_READ_COMMANDS = new Set(["calendar.events", "reminders.list", "health.summary"]);
 const NODE_READ_ACTIONS = /^(status|list|describe|info|pending)/i;
+// Ghi lên CHÍNH iPhone của chủ, tự xoá được, không gửi ai: chạy thẳng nếu lượt chưa đọc dữ liệu người khác (B2 vẫn duyệt)
+export const NODE_SELF_WRITE_COMMANDS = new Set(["reminders.add", "calendar.add"]);
 
 // Nội dung do NGƯỜI KHÁC viết → lượt chạy bị "nhiễm" (B2). null = mọi tool của server, trừ danh sách except.
 export const TAINT_SOURCES = {
@@ -141,6 +143,7 @@ export function decide(toolName, params, { workspace = "", taint = [], derivedPa
     if (action === "invoke") {
       const cmd = String(params?.invokeCommand ?? params?.command ?? "");
       if (NODE_READ_COMMANDS.has(cmd)) return { kind: "allow" };
+      if (NODE_SELF_WRITE_COMMANDS.has(cmd) && !tainted) return { kind: "allow" };
       return { kind: "approve", title: `iPhone: ${cmd || "lệnh không rõ"}`, severity: "warning", reason: why };
     }
     if (NODE_READ_ACTIONS.test(action)) return { kind: "allow" };
