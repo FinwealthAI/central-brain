@@ -62,13 +62,32 @@ mọi lượt chat; nội dung yêu cầu mẫu ở `config/morning-cron-prompt.
 chặn. **Báo cáo cuối ngày 21:00** (`brain-briefing digest`): bộ nhớ / tính cách / ghi chú agent đã đổi, nguyên văn,
 ⚠ cho những lần ghi ngay sau khi agent đọc dữ liệu người khác.
 
-**Nhắc chủ động** (`brain-briefing proactive`, timer 5 phút, code thuần không LLM). Gửi ngay: việc comm-radar có hạn
-trong 5 giờ tới; hai lịch trùng giờ (nhắc đừng nhận thêm lịch vào khung đó); 12:00 ngày thường tiền cổ tức về hôm nay
-mà chưa thấy nhắn soạn chứng từ rút trong Zalo Linh / Viber "THP Team Cu li" (`PROACTIVE_CASH_CHATS`, chat phải bật
-"Ra MCP" trong comm-radar); 15:00 tiền/CP cổ tức THP về hôm nay hoặc đã về mà DB chưa ghi (trước khi chạy báo cáo THP).
-CP cổ tức / thưởng / quyền mua đã phân bổ về TK (comm-radar `list_broker_events`: LLM trên máy đọc thư CTCK, không
-theo người gửi / tiêu đề) khớp lô THP đang chờ ngày về (`receive_pending`, mã + ĐKCC) → hỏi chủ; chủ nhắn lại thì agent
-ghi qua MCP ghi THP (`thp-write__set_receive_date`, thẻ duyệt). Hỏi THP tối đa mỗi giờ.
+**Nhắc chủ động** (`brain-briefing proactive`, timer 5 phút, code thuần không LLM, chỉ gọi tool MCP CHỈ ĐỌC). Danh mục
+loại nhắc xếp theo dự án con (`briefing/brain_briefing/proactive/rules/`: `personal.py` comm-radar + phone, `thp.py`,
+`msup.py`); xem bảng đang chạy: `briefing/.venv/bin/python -m brain_briefing proactive --list`. Tắt bớt:
+`PROACTIVE_DISABLE=unanswered,thp` (theo loại hoặc theo nguồn). Bước đọc trùng giữa các loại chỉ gọi MCP một lần; một
+loại lỗi không làm hỏng loại khác. Thêm loại / dự án con mới: hướng dẫn ở đầu `proactive/__init__.py`.
+- Việc & lịch: việc comm-radar có hạn trong 5 giờ tới; hai lịch trùng giờ (nhắc đừng nhận thêm lịch vào khung đó).
+- THP: 12:00 ngày thường tiền cổ tức về hôm nay mà chưa thấy nhắn soạn chứng từ rút trong Zalo Linh / Viber "THP Team
+  Cu li" (`PROACTIVE_CASH_CHATS`, chat phải bật "Ra MCP" trong comm-radar); 15:00 tiền/CP cổ tức THP về hôm nay hoặc đã
+  về mà DB chưa ghi; **16:00 ngày giao dịch chưa chạy báo cáo THP hôm nay** (`daily_report.date` của bản dữ liệu Trợ
+  lý); **ngày giao dịch đầu tiên của tháng (từ 08:30) tháng trước chưa nhập đủ lãi margin / phí lưu ký** (`monthly_fees`,
+  cùng quy tắc mục Việc cần làm trên dashboard). Ngày giao dịch theo `trading_calendar` (ngày nghỉ Finwealth) của THP.
+- CP cổ tức / thưởng / quyền mua đã phân bổ về TK (comm-radar `list_broker_events`: LLM trên máy đọc thư CTCK, không
+  theo người gửi / tiêu đề) khớp lô THP đang chờ ngày về (`receive_pending`, mã + ĐKCC) → hỏi chủ; chủ nhắn lại thì agent
+  ghi qua MCP ghi THP (`thp-write__set_receive_date`, thẻ duyệt). Hỏi THP tối đa mỗi giờ.
+- Canh giá THP (ngày thường 09:00–15:00, đọc `thp.get_price_watch` mỗi lượt): sau lượt canh giá tự động (5 phút sau mỗi
+  lần Finwealth chụp giá: 09:35 … 14:35, chỉ khi kế hoạch còn lệnh đang bật) hoặc sau chạy báo cáo / kế hoạch, lệnh MUA
+  của kế hoạch THP / Ms Phương đã ĐẠT hoặc sắp chạm giá chỉ đạo (≤ 2%) → báo; mỗi lệnh một lần mỗi ngày, sắp chạm → đạt
+  thì báo lại; bỏ lượt bấm tay trên dashboard. Lượt chạy sau 15:00 (vd mốc 15:20 của THP) không nhắc — chủ chọn vậy.
+- Ms Phương: chỉ đạo MUA (comm-radar `list_trade_directives`: LLM trên máy đọc tin của người gửi khai báo trong
+  `radar.yaml` `msup_directive_senders`, kiểm mã + giá có trong tin) → hỏi chủ kèm câu lệnh soạn sẵn ("Thêm vào kế hoạch
+  Ms Phương: mua X giá Y giá trị Z, rồi chạy lại kế hoạch Ms Phương"). Không tự mở lượt agent (nội dung do người khác
+  viết): chủ nhắn thì agent gọi `add_plan_order` / `run_msup_plan_image` (thẻ duyệt từng bước); tool chạy kế hoạch chờ
+  xong rồi trả các dòng "MUA ĐẠT / MUA sắp chạm" để agent báo luôn. **08:00 ngày giao dịch chưa gửi bản tin sáng** (hôm
+  nay chưa có tin nào của chủ trong các chat có Ms Phương) và **Ms Phương nhắn quá 10 phút chưa trả lời** trong cùng chat
+  (kể cả nhóm; comm-radar `get_contact_activity`, chỉ đếm giờ, người theo dõi khai báo `watched_contacts` trong
+  `radar.yaml`, mặc định = người gửi chỉ đạo). Bộ nhắc chạy mỗi 5 phút nên tin chờ được báo sau 10–15 phút.
 **Tin tối 21:00**, chỉ gửi khi có mục: việc tồn hôm nay (comm-radar hạn tới hết hôm nay, lời nhắc iPhone tới hạn), sinh
 nhật / giỗ / cưới trong lịch trước 3 ngày, tin duyệt bồi thường bảo hiểm (gợi ý ghi vào private-finance), tin gấp vượt
 giới hạn. Giờ yên lặng 22:00–07:00 giữ tin gấp tới 07:00; tối đa 8 tin gấp/ngày (`PROACTIVE_QUIET_HOURS=22:00-07:00`,

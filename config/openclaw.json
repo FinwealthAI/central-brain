@@ -308,7 +308,7 @@
         transport: "streamable-http",
         headers: { Authorization: "Bearer ${THP_MCP_TOKEN}" },
         requestTimeoutMs: 20000,
-        toolFilter: { include: ["get_portfolio_assistant", "get_ownership", "get_thp_status"] },
+        toolFilter: { include: ["get_portfolio_assistant", "get_price_watch", "get_ownership", "get_thp_status"] },
       },
       // THP ghi (thp_mcp_write → /api/svc/* của dashboard): ngày về, phí tháng, kế hoạch, chạy báo cáo THP & Ms Phương.
       // Tool không khớp READ_MCP nên alias-guard hiện thẻ duyệt mỗi lần gọi.
@@ -316,7 +316,8 @@
         url: "${THP_WRITE_MCP_URL}",
         transport: "streamable-http",
         headers: { Authorization: "Bearer ${THP_WRITE_MCP_TOKEN}" },
-        requestTimeoutMs: 30000,
+        // tool chạy báo cáo chờ tác vụ xong (thp_mcp write.py job_wait_s = 170 s) rồi mới trả
+        requestTimeoutMs: 200000,
         toolFilter: {
         include: [
           "get_receive_pending", "set_receive_date", "record_monthly_fees", "run_daily_report", "get_job_status",

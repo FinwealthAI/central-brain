@@ -98,7 +98,9 @@ async def http_connect(server: Server, timeout: float) -> AsyncIterator[Any]:
 
 
 async def run_steps(servers: dict[str, Server], steps: Sequence[Step], *, connect: Connector | None = None,
-                    timeout: float = TIMEOUT_S) -> list[Outcome]:
+                    timeout: float = TIMEOUT_S, budget: float | None = None) -> list[Outcome]:
+    """Gọi các bước; mỗi server một phiên, các server chạy SONG SONG (một server treo không làm chậm server khác).
+    timeout: trần mỗi bước. budget: trần tổng cho một server (None = timeout × (số bước + 1))."""
     connect = connect or http_connect
     outcomes: dict[int, Outcome] = {}
     order: list[str] = []
@@ -109,21 +111,26 @@ async def run_steps(servers: dict[str, Server], steps: Sequence[Step], *, connec
             grouped[step.server] = []
         grouped[step.server].append((i, step))
 
-    for name in order:
+    async def one(name: str) -> None:
         items = grouped[name]
         server = servers.get(name)
         if server is None or not server.configured:
             for i, step in items:
                 outcomes[i] = Outcome(step, False, error="chưa cấu hình URL/token")
-            continue
+            return
+        limit = timeout * (len(items) + 1)
         try:
-            with anyio.fail_after(timeout * (len(items) + 1)):
+            with anyio.fail_after(min(limit, budget) if budget else limit):
                 async with connect(server, timeout) as client:
                     for i, step in items:
                         outcomes[i] = await _call(client, step, timeout)
         except Exception as exc:  # kết nối/đóng phiên hỏng: bước chưa chạy ghi lỗi, bước đã có kết quả giữ nguyên
             for i, step in items:
                 outcomes.setdefault(i, Outcome(step, False, error=f"không kết nối được: {describe_error(exc)}"))
+
+    async with anyio.create_task_group() as tg:
+        for name in order:
+            tg.start_soon(one, name)
     return [outcomes[i] for i in range(len(steps))]
 
 

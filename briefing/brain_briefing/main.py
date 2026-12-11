@@ -8,7 +8,7 @@ Bản tin sáng KHÔNG ở đây: chạy bằng cron của OpenClaw trên agent 
   brain-briefing notify "<nội dung>"                 đẩy cảnh báo hệ thống vào App OpenClaw
   brain-briefing phone-serve                         nhận dữ liệu iPhone đẩy lên + MCP lịch/lời nhắc (chỉ đọc)
   brain-briefing cron-notify                         báo iPhone khi tác vụ định kỳ OpenClaw vừa gửi tin vào chat
-  brain-briefing proactive                           nhắc chủ động (code thuần): sắp đến hạn, trùng lịch, tiền về THP…
+  brain-briefing proactive [--dry-run | --list]      nhắc chủ động (code thuần) từ các dự án con; --list: danh mục
 
 Tuỳ chọn chung: --env-file .env (đọc KEY=VALUE, không chạy shell), --sources sources.toml.
 Mã thoát: 0 xong; 1 lỗi (gửi không được, token có quyền ghi, cấu hình sai); 2 sai cách dùng.
@@ -58,17 +58,9 @@ def _digest(settings: Settings, *, dry_run: bool) -> int:
         else:
             _push(settings, text, "Báo cáo cuối ngày")
     try:
-        if dry_run:
-            # xem thử: không dời mốc báo cáo — chạy trên bản sao trạng thái
-            state = settings.guard_dir / "state.json"
-            saved = state.read_bytes() if state.exists() else None
-            try:
-                text = guard.run_digest(settings, send, datetime.now(ZoneInfo(settings.timezone)), settings.taint_log)
-            finally:
-                if saved is not None:
-                    state.write_bytes(saved)
-        else:
-            text = guard.run_digest(settings, send, datetime.now(ZoneInfo(settings.timezone)), settings.taint_log)
+        # xem thử (dry_run): chỉ đọc — không chạy guard, không dời mốc báo cáo
+        text = guard.run_digest(settings, send, datetime.now(ZoneInfo(settings.timezone)), settings.taint_log,
+                                dry_run=dry_run)
     except (OSError, GitError, subprocess.SubprocessError) as exc:
         log(f"báo cáo cuối ngày lỗi: {exc}")
         return 1
@@ -83,10 +75,14 @@ def _digest(settings: Settings, *, dry_run: bool) -> int:
 
 async def _check_tokens(settings: Settings, expect: list[str]) -> int:
     servers, briefs = sources.load(settings.sources)
+    from . import proactive
+
     needed: dict[str, set[str]] = {}
     for steps in briefs.values():
         for step in steps:
             needed.setdefault(step.server, set()).add(step.tool)
+    for server, tools in proactive.required_tools(proactive.RULES).items():  # nhắc chủ động (proactive --list)
+        needed.setdefault(server, set()).update(tools)
     unknown = sorted(set(expect) - set(servers))
     if unknown:
         print(f"✗ --expect: không có server {', '.join(unknown)} trong {settings.sources}")
@@ -117,14 +113,14 @@ async def _check_tokens(settings: Settings, expect: list[str]) -> int:
                   + (" (hoặc khai báo trong write_tools của sources.toml)" if server.write_tools else ""))
             failed = True
         if missing:
-            print(f"✗ {name}: thiếu tool bản tin cần: {', '.join(missing)}")
+            print(f"✗ {name}: thiếu tool bản tin / nhắc chủ động cần: {', '.join(missing)}")
             failed = True
         if not writes and not missing:
             need = len(needed.get(name, ()))
             kind = (f"{len(allowed)} tool ghi đã khai báo ({', '.join(allowed)}), mỗi lần gọi hiện thẻ duyệt"
                     if allowed else "đều chỉ đọc")
             print(f"✓ {name}: {len(names)} tool, {kind}"
-                  + (f"; đủ {need} tool bản tin cần" if need else " (bản tin không dùng server này)"))
+                  + (f"; đủ {need} tool bản tin / nhắc chủ động cần" if need else " (bản tin không dùng server này)"))
     return 1 if failed else 0
 
 
@@ -215,8 +211,9 @@ def parser() -> argparse.ArgumentParser:
     nt.add_argument("message", help="nội dung cảnh báo")
     sub.add_parser("phone-serve", help="nhận dữ liệu iPhone + MCP lịch/lời nhắc")
     sub.add_parser("cron-notify", help="báo iPhone khi tác vụ định kỳ OpenClaw vừa gửi tin")
-    pa = sub.add_parser("proactive", help="nhắc chủ động: sắp đến hạn, trùng lịch, ngày đặc biệt, tiền về THP")
+    pa = sub.add_parser("proactive", help="nhắc chủ động từ các dự án con (danh mục: --list)")
     pa.add_argument("--dry-run", action="store_true", help="in các mục tìm được, không gửi, không ghi trạng thái")
+    pa.add_argument("--list", action="store_true", help="in danh mục loại nhắc (nguồn, lịch xét, điều kiện) rồi thoát")
     return p
 
 
@@ -243,6 +240,10 @@ def main(argv: list[str] | None = None) -> int:
             return anyio.run(_check_tokens, settings, args.expect)
         if args.command == "cron-notify":
             return anyio.run(_cron_notify, settings)
+        if args.command == "proactive" and args.list:
+            from . import proactive
+            print(proactive.describe())
+            return 0
         if args.command == "proactive":
             return anyio.run(_proactive, settings, args.dry_run)
         if args.command == "notify":

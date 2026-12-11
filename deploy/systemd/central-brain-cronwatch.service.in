@@ -2,6 +2,7 @@
 # hỏi Gateway (cron.list, loopback) rồi gửi thông báo chung chung qua push.test — không kèm nội dung tin.
 [Unit]
 Description=central-brain: báo iPhone khi tác vụ định kỳ xong
+OnFailure=central-brain-notify@%n.service
 
 [Service]
 Type=oneshot

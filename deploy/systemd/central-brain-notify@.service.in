@@ -8,6 +8,8 @@ User=@USER@
 Group=@GROUP@
 ExecStart=@DIR@/deploy/notify-failure.sh %i
 TimeoutStartSec=1min
+# mốc đã báo từng unit (unit chạy 5 phút/lần lỗi liên tục không báo mỗi 5 phút)
+StateDirectory=central-brain-notify
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=read-only

@@ -60,7 +60,7 @@ def test_http_with_valid_token(mcp_url, monkeypatch):
     assert out[0].ok and "Gửi báo cáo quý" in out[0].text
     assert not out[1].ok and "bảo trì" in out[1].error
     tools = anyio.run(mcpcall.list_tools, servers["comm-radar"])
-    assert {t.name for t in tools} == {"list_tasks", "get_pending_requests", "get_radar_health"}
+    assert {"list_tasks", "get_pending_requests", "get_radar_health"} <= {t.name for t in tools}
     assert not any(mcpcall.is_write_tool(t) for t in tools)
 
 

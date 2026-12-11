@@ -4,6 +4,8 @@
 #   data/workspace/      workspace của agent (MEMORY.md, memory/, file nhân cách đang dùng)
 #   data/workspace.git/  lịch sử workspace (bằng chứng khi bộ nhớ/nhân cách bị sửa)
 #   data/guard/          trạng thái guard
+#   data/phone/          lịch sức khoẻ/lịch đã nhận từ iPhone + hàng chờ nhắc comm-radar → iPhone (SQLite)
+#   data/notify/         mốc chống lặp của nhắc chủ động / báo iPhone (không có = gửi lại tin cũ)
 #   persona/             bản gốc file nhân cách do chủ sửa
 #   env/.env, config/openclaw.json, MANIFEST.sha256
 # KHÔNG bao giờ ghi bản trần ra đĩa: phần chưa mã hoá chỉ nằm trong RAM (/dev/shm) rồi bị xoá. Lỗi → nhắn Brain Bot.
@@ -64,7 +66,7 @@ echo "[1/3] Gom dữ liệu…"
 # giữ khoá của guard khi chép workspace + lịch sử git + trạng thái guard: không chép giữa chừng một lần commit
 mkdir -p "$ROOT/data/guard"
 flock -w 300 "$ROOT/data/guard/lock" \
-  python3 -I "$ROOT/deploy/stage_data.py" "$ROOT/data" "$stage/data" state workspace workspace.git guard \
+  python3 -I "$ROOT/deploy/stage_data.py" "$ROOT/data" "$stage/data" state workspace workspace.git guard phone notify \
   || die "không gom được dữ liệu (hoặc guard giữ khoá quá 5 phút)"
 python3 -I "$ROOT/deploy/stage_data.py" "$ROOT" "$stage" persona
 mkdir -p "$stage/env" "$stage/config"

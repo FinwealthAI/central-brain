@@ -52,13 +52,13 @@ cat <<MSG
 
 Đã giải mã và kiểm tra: $dest
 Để đưa vào chạy (trong $ROOT):
-  sudo systemctl stop central-brain-gateway central-brain-guard.path
+  sudo systemctl stop central-brain-gateway central-brain-guard.path central-brain-guard.timer central-brain-phone central-brain-proactive.timer central-brain-cronwatch.timer central-brain-digest.timer
   mv data data.cu-\$(date +%F) && mv persona persona.cu-\$(date +%F)   # giữ bản cũ tới khi chạy ổn
   cp -a "$dest/data" data && cp -a "$dest/persona" persona && chmod 700 data persona
   cp "$dest/env/.env" .env && chmod 600 .env
   cp "$dest/config/openclaw.json" config/openclaw.json && chmod 600 config/openclaw.json
   deploy/init-workspace.sh            # sửa lại quyền (skills/ chỉ đọc, file nhân cách 400), chạy guard
-  sudo systemctl start central-brain-guard.path central-brain-gateway
+  sudo systemctl start central-brain-guard.path central-brain-guard.timer central-brain-gateway central-brain-phone central-brain-proactive.timer central-brain-cronwatch.timer central-brain-digest.timer
   make hardening
 Xong thì xoá $dest (chứa .env và phiên chat dạng trần).
 MSG

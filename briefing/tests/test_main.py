@@ -21,9 +21,15 @@ def run(monkeypatch, env):
 def test_check_tokens_flags_write_tools(run, servers_inproc, capsys):
     assert run("check-tokens") == 1
     out = capsys.readouterr().out
-    assert "✓ comm-radar: 3 tool, đều chỉ đọc; đủ 3 tool bản tin cần" in out
+    assert "✓ comm-radar: 7 tool, đều chỉ đọc; đủ 7 tool bản tin / nhắc chủ động cần" in out
     assert "✗ private-finance: token mở 2 tool GHI: propose_transaction, rename_account" in out
     assert "– finwealth: chưa cấu hình, bỏ qua" in out
+
+
+def test_check_tokens_flags_missing_proactive_tool(run, servers_inproc, capsys):
+    servers_inproc["comm-radar"].remove_tool("get_contact_activity")
+    assert run("check-tokens") == 1
+    assert "✗ comm-radar: thiếu tool bản tin / nhắc chủ động cần: get_contact_activity" in capsys.readouterr().out
 
 
 def test_check_tokens_expect(run, servers_inproc, capsys, monkeypatch):

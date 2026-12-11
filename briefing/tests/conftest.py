@@ -30,6 +30,23 @@ def radar_server() -> MCPServer:
     def get_radar_health() -> dict:
         raise ToolError("radar đang bảo trì")
 
+    # tool nhắc chủ động cần (proactive Rule.tools) — check-tokens kiểm
+    @mcp.tool(annotations=READ_ONLY)
+    def search_recent_discussions(query: str = "") -> dict:
+        return {"messages": []}
+
+    @mcp.tool(annotations=READ_ONLY)
+    def list_broker_events(days: int = 3) -> dict:
+        return {"events": []}
+
+    @mcp.tool(annotations=READ_ONLY)
+    def list_trade_directives(hours: int = 24) -> dict:
+        return {"directives": []}
+
+    @mcp.tool(annotations=READ_ONLY)
+    def get_contact_activity(hours: int = 12) -> dict:
+        return {"contacts": []}
+
     return mcp
 
 

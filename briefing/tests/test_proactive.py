@@ -170,6 +170,10 @@ class FakeClient:
             return FakeResult({"messages": []})
         if tool == "list_broker_events":
             return FakeResult({"events": []})
+        if tool == "list_trade_directives":
+            return FakeResult({"directives": []})
+        if tool == "get_price_watch":
+            return FakeResult({"data_date": "2026-12-01", "stale": True, "near_orders": []})
         if tool == "get_portfolio_assistant":
             return FakeResult({"cash_in": {"today": [{"code": "FPT", "kind": "cash", "accounts": 1,
                                                       "receive": "1đ", "recorded": True}]}})
@@ -201,9 +205,9 @@ def test_run_end_to_end(tmp_path):
     # lượt sau: không lặp tin, không hỏi THP lần nữa trong ngày
     calls.clear()
     assert anyio.run(run, at(15, 7)) == 0
-    assert not any(c[0] == "thp" for c in calls)
+    assert not any(c[:2] == ("thp", "get_portfolio_assistant") for c in calls)
     saved = json.loads((tmp_path / "proactive.json").read_text(encoding="utf-8"))
-    assert saved["thp_day"] == "2026-12-10" and saved["count"] == 1
+    assert saved["marks"]["thp"] == "2026-12-10" and saved["count"] == 1
 
 
 def test_run_send_failure_keeps_items(tmp_path):
@@ -230,11 +234,74 @@ def test_run_send_failure_keeps_items(tmp_path):
     assert saved["count"] == 1 and saved["held"] == []
 
 
+def test_run_any_send_error_keeps_items_and_saves_after_each_send(tmp_path):
+    @asynccontextmanager
+    async def connect(server, timeout):
+        yield FakeClient(server, [])
+
+    settings = SimpleNamespace(notify_dir=tmp_path)
+    seen = []
+
+    async def crash(text):
+        # tin chưa tới máy: đã nằm sẵn trong hàng chờ trên đĩa (tiến trình bị giết lúc này cũng không mất tin)
+        seen.append(json.loads((tmp_path / "proactive.json").read_text(encoding="utf-8")))
+        raise RuntimeError("đứt giữa chừng")
+
+    assert anyio.run(lambda: proactive.run(servers(), settings, at(10), proactive.Policy(), str,
+                                           connect=connect, send=crash)) == 0
+    assert seen[0]["held"] and seen[0]["count"] == 0
+    saved = json.loads((tmp_path / "proactive.json").read_text(encoding="utf-8"))
+    assert saved["held"] and saved["count"] == 0
+
+
+def test_run_skips_when_another_run_holds_lock(tmp_path):
+    import fcntl
+
+    async def never(text):
+        raise AssertionError("không được gửi")
+
+    with open(tmp_path / "proactive.lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        assert anyio.run(lambda: proactive.run(servers(), SimpleNamespace(notify_dir=tmp_path), at(10),
+                                               proactive.Policy(), str, connect=None, send=never)) == 0
+    assert not (tmp_path / "proactive.json").exists()
+
+
+def test_run_steps_servers_in_parallel_with_budget():
+    from brain_briefing import mcpcall
+
+    class Slow:
+        def __init__(self, server):
+            self.server = server
+
+        async def call_tool(self, tool, args):
+            if self.server.name == "thp":
+                await anyio.sleep(10)
+            return FakeResult({"ok": True})
+
+    @asynccontextmanager
+    async def connect(server, timeout):
+        yield Slow(server)
+
+    steps = [sources.Step("a", "thp", "get_portfolio_assistant", {}), sources.Step("b", "phone", "get_agenda", {})]
+
+    async def go():
+        start = anyio.current_time()
+        out = await mcpcall.run_steps(servers(), steps, connect=connect, timeout=5, budget=0.2)
+        return out, anyio.current_time() - start
+
+    out, took = anyio.run(go)
+    assert not out[0].ok and out[1].ok and took < 2
+
+
 def test_weekend_and_outside_window_skip_thp():
     state = proactive.State()
-    assert not any(s.server == "thp" for s in proactive.steps(at(14, 59), state))
-    assert not any(s.server == "thp" for s in proactive.steps(datetime(2026, 12, 12, 15, 5, tzinfo=TZ), state))
-    assert any(s.server == "thp" for s in proactive.steps(at(15, 5), state))
+    def thp_assistant(now):
+        return any(s.server == "thp" and s.tool == "get_portfolio_assistant" and s.args == {"days": 7}
+                   for s in proactive.steps(now, state))
+    assert not thp_assistant(at(14, 59))
+    assert not thp_assistant(datetime(2026, 12, 12, 15, 5, tzinfo=TZ))
+    assert thp_assistant(at(15, 5))
 
 
 @pytest.mark.parametrize("raw", ["{", "[]", '{"day": 1, "unknown": 2}'])
@@ -248,6 +315,13 @@ def test_state_load_corrupt(tmp_path, raw):
 
 
 # ------------------------------------------------------------------ 12:00 tiền về chưa xử lý · 21:00 việc tồn
+
+def test_thp_item_expires_end_of_day():
+    from brain_briefing.proactive.rules.thp import thp_items
+    items = thp_items({"cash_in": {"today": [{"code": "FPT", "kind": "cash", "accounts": 1, "receive": "1đ"}]}},
+                      date(2026, 12, 10))
+    assert items and items[0].until.startswith("2026-12-10T23:59")
+
 
 def test_cash_today_with_and_without_cash_in():
     today = date(2026, 12, 10)
@@ -355,7 +429,7 @@ def test_noon_end_to_end(tmp_path, linh, expect):
     assert bool(sent) is expect
     if expect:
         assert "chưa thấy nhắn soạn chứng từ rút" in sent[0] and "FPT" in sent[0]
-    assert json.loads((tmp_path / "proactive.json").read_text(encoding="utf-8"))["noon_day"] == "2026-12-10"
+    assert json.loads((tmp_path / "proactive.json").read_text(encoding="utf-8"))["marks"]["cash_noon"] == "2026-12-10"
 
 
 # ------------------------------------------------------------------ CP đã phân bổ (comm-radar) → ghi date_receive THP
@@ -430,8 +504,8 @@ def test_receive_end_to_end_asks_thp_hourly(tmp_path):
     assert ("comm-radar", "list_broker_events", {"kind": "share_allocation", "days": 3}) in calls
     calls.clear()
     assert anyio.run(run, at(9, 30)) == 0  # chưa đủ 1 giờ: không hỏi THP lại
-    assert not any(c[0] == "thp" for c in calls)
-    assert anyio.run(run, at(10, 5)) == 0 and any(c[0] == "thp" for c in calls)  # hỏi lại, nhưng không báo trùng
+    assert not any(c[:2] == ("thp", "get_portfolio_assistant") for c in calls)
+    assert anyio.run(run, at(10, 5)) == 0 and any(c[:2] == ("thp", "get_portfolio_assistant") for c in calls)  # hỏi lại, nhưng không báo trùng
     assert len(sent) == 1
 
 
@@ -442,7 +516,256 @@ def test_no_events_no_thp_call(tmp_path):
     async def connect(server, timeout):
         yield FakeClient(server, calls)
 
+    receive = [r for r in proactive.RULES if r.kind == "receive"]
     anyio.run(lambda: proactive.run(servers(), SimpleNamespace(notify_dir=tmp_path), at(9), proactive.Policy(), str,
-                                    connect=connect, send=lambda text: anyio.sleep(0)))
+                                    connect=connect, send=lambda text: anyio.sleep(0), rules=receive))
     assert ("comm-radar", "list_broker_events", {"kind": "share_allocation", "days": 3}) in calls
-    assert not any(c[0] == "thp" for c in calls)
+    assert not any(c[:2] == ("thp", "get_portfolio_assistant") for c in calls)
+
+
+# ------------------------------------------------------------------ canh giá THP + chỉ đạo Ms Phương
+
+def _order(**kw):
+    base = {"portfolio": "Ms Phương", "symbol": "VCB", "side": "Mua", "price": "46,9", "guide": "≤47",
+            "gap_label": "+0,2%", "met": True, "near": True, "size": "500 M"}
+    return {**base, **kw}
+
+
+def test_price_watch_items_buy_only_today_not_manual():
+    today = date(2026, 12, 10)
+    result = {"data_date": "2026-12-10", "trigger": "auto:10:25", "as_of_label": "Giá 10:15 10/12",
+              "near_orders": [
+                  _order(),
+                  _order(symbol="HPG", price="19,8", guide="≤19,5", gap_label="−1,5%", met=False, size="1 B",
+                         account="TK#ABC123", buy_limit_warn="room còn 900K CP"),
+                  _order(symbol="FPT", side="Bán", guide="≥49"),                      # lệnh bán: bỏ
+                  _order(symbol="MBB", completed=True),                                # đã khớp đủ: bỏ
+              ]}
+    items = proactive.price_watch_items(result, today)
+    assert [it.kind for it in items] == ["price_watch", "price_watch"] and all(it.urgent for it in items)
+    assert items[0].text == ("📈 Ms Phương · MUA VCB ĐẠT giá: 46,9 (chỉ đạo ≤47) · 500 M — canh giá 10:25 "
+                             "(Giá 10:15 10/12)")
+    assert "sắp chạm giá: 19,8 (chỉ đạo ≤19,5, −1,5%)" in items[1].text and "TK#ABC123" in items[1].text
+    assert "⚠ room còn 900K CP" in items[1].text
+    # sắp chạm → đạt là khoá mới (báo lại); hôm khác / bấm tay / dữ liệu cũ thì im
+    assert items[1].key != proactive.price_watch_items(
+        {**result, "near_orders": [_order(symbol="HPG", guide="≤19,5", account="TK#ABC123")]}, today)[0].key
+    assert proactive.price_watch_items({**result, "data_date": "2026-12-09"}, today) == []
+    assert proactive.price_watch_items({**result, "trigger": "manual"}, today) == []
+    assert proactive.price_watch_items({**result, "stale": True}, today) == []
+    report = proactive.price_watch_items({**result, "trigger": "report", "updated_at": "2026-12-10T16:20:05+07:00"},
+                                         today)
+    assert "canh giá 16:20" in report[0].text
+
+
+def test_directive_items_buy_and_change():
+    now = at(10)
+    items = proactive.directive_items([
+        {"id": 7, "time": "2026-12-10 09:55", "chat": "Team hỗ trợ", "portfolio": "msup", "symbol": "IMP",
+         "action": "buy", "price": "29", "amount": "50tr", "plan_amount": "50M",
+         "quote": "IMP mua tiếp từ 29k cho 50tr tiếp nha e"},
+        {"id": 8, "time": "2026-12-10 09:56", "chat": "Team hỗ trợ", "portfolio": "msup", "symbol": "MBB",
+         "action": "change_price", "price": "16,9", "old_price": "16,5", "amount": None, "plan_amount": None,
+         "quote": "nâng 16.5 lên thành 16.9 nha e"},
+        {"id": 9, "symbol": "VIB", "action": "buy", "price": "12,5", "amount": None, "plan_amount": None, "quote": "x"},
+        {"id": 10, "symbol": "", "action": "buy", "price": "1"},                     # thiếu mã: bỏ
+        {"id": 11, "symbol": "FPT", "action": "buy", "price": None},                 # thiếu giá: bỏ
+        {"id": 12, "symbol": "FPT", "action": "buy", "price": "45", "portfolio": "thp"},  # không phải Ms Phương
+    ], now)
+    assert [it.key for it in items] == ["directive:7", "directive:8", "directive:9"]
+    assert "«IMP mua tiếp từ 29k cho 50tr tiếp nha e» → MUA IMP giá ≤ 29 · 50M" in items[0].text
+    assert '"Thêm vào kế hoạch Ms Phương: mua IMP giá 29 giá trị 50M, rồi chạy lại kế hoạch Ms Phương"' in items[0].text
+    assert "đổi giá MUA MBB 16,5 → 16,9" in items[1].text
+    assert '"Kế hoạch Ms Phương: đổi giá mua MBB từ 16,5 thành 16,9, rồi chạy lại kế hoạch Ms Phương"' in items[1].text
+    assert "giá trị chưa rõ" in items[2].text
+    assert items[0].until == "2026-12-11T09:55:00+07:00"
+
+
+class WatchClient(FakeClient):
+    async def call_tool(self, tool, args):
+        self.calls.append((self.server.name, tool, args))
+        if tool == "get_price_watch":
+            return FakeResult({"data_date": "2026-12-10", "trigger": "auto:10:25", "near_orders": [_order()]})
+        if tool == "list_trade_directives":
+            return FakeResult({"directives": [{"id": 3, "time": "2026-12-10 09:58", "chat": "Team", "symbol": "FPT",
+                                               "action": "buy", "price": "45", "plan_amount": "500M",
+                                               "quote": "FPT 45 mua 500M nha"}]})
+        if tool in ("list_tasks", "search_recent_discussions"):
+            return FakeResult({"tasks": [], "messages": []})
+        if tool == "get_agenda":
+            return FakeResult({"calendar": []})
+        if tool == "list_broker_events":
+            return FakeResult({"events": []})
+        raise AssertionError(tool)
+
+
+def test_run_price_watch_and_directive_once(tmp_path):
+    calls, sent = [], []
+
+    @asynccontextmanager
+    async def connect(server, timeout):
+        yield WatchClient(server, calls)
+
+    async def send(text):
+        sent.append(text)
+
+    settings = SimpleNamespace(notify_dir=tmp_path)
+    run = lambda now: proactive.run(servers(), settings, now, proactive.Policy(), str,  # noqa: E731
+                                    connect=connect, send=send)
+    assert anyio.run(run, at(10, 30)) == 1
+    assert "MUA VCB ĐẠT giá" in sent[0] and "Ms Phương chỉ đạo" in sent[0] and "mua FPT giá 45 giá trị 500M" in sent[0]
+    assert ("thp", "get_price_watch", {}) in calls
+    assert ("comm-radar", "list_trade_directives", {"hours": 24}) in calls
+    assert anyio.run(run, at(10, 35)) == 0                                       # không lặp
+    # cuối tuần / ngoài giờ: không đọc canh giá
+    assert not any(s.tool == "get_price_watch" for s in proactive.steps(at(8, 59), proactive.State()))
+    assert any(s.tool == "get_price_watch" for s in proactive.steps(at(14, 59), proactive.State()))
+    assert not any(s.tool == "get_price_watch" for s in proactive.steps(at(15, 0), proactive.State()))
+    assert not any(s.tool == "get_price_watch"
+                   for s in proactive.steps(datetime(2026, 12, 12, 10, 30, tzinfo=TZ), proactive.State()))
+
+
+# ------------------------------------------------------------------ khung danh mục + loại nhắc mới (12/2026)
+
+CAL = {"trading_calendar": {"years": [2026, 2027], "non_trading_days": ["2026-12-31", "2027-01-01"]}}
+
+
+def test_trading_calendar_helpers():
+    assert proactive.trading_day(date(2026, 12, 10), CAL)
+    assert not proactive.trading_day(date(2026, 12, 12), CAL)               # thứ Bảy
+    assert not proactive.trading_day(date(2026, 12, 31), CAL)               # nghỉ lễ
+    assert proactive.trading_day(date(2026, 12, 31), None)                  # không có lịch → T2–T6
+    assert proactive.first_trading_day_of_month(date(2027, 1, 4), CAL)      # 1/1 nghỉ, 2–3 cuối tuần
+    assert not proactive.first_trading_day_of_month(date(2027, 1, 5), CAL)
+    assert proactive.first_trading_day_of_month(date(2026, 12, 1), CAL)
+
+
+def test_monthly_fees_first_trading_day_only():
+    data = {**CAL, "generated_at": "2026-12-31T09:05:00+00:00", "monthly_fees": [
+        {"month": "2026-12", "month_label": "12/2026", "problems": ["chưa nhập lãi margin", "phí lưu ký thiếu 2 TK"]},
+        {"month": "2027-01", "month_label": "01/2027", "problems": ["chưa nhập phí lưu ký"]}]}  # tháng này: chưa tới
+    items = proactive.monthly_fees_items(data, date(2027, 1, 4), TZ)
+    assert len(items) == 1 and items[0].key == "monthly_fees:2026-12" and items[0].urgent
+    assert "Tháng 12/2026: chưa nhập lãi margin; phí lưu ký thiếu 2 TK" in items[0].text
+    assert "16:05 31/12" in items[0].text and "01/2027" not in items[0].text
+    assert proactive.monthly_fees_items(data, date(2027, 1, 5)) == []        # không phải ngày GD đầu tháng
+    assert proactive.monthly_fees_items({**data, "monthly_fees": []}, date(2027, 1, 4)) == []
+
+
+def test_daily_report_items():
+    today = date(2026, 12, 10)
+    assert proactive.daily_report_items({**CAL, "daily_report": {"date": "2026-12-10"}}, today) == []
+    [it] = proactive.daily_report_items({**CAL, "daily_report": {"date": "2026-12-09"}}, today)
+    assert it.key == "daily_report:2026-12-10" and "lần gần nhất 09/12" in it.text
+    assert "chưa thấy lần nào" in proactive.daily_report_items({"daily_report": {"date": None}}, today)[0].text
+    assert proactive.daily_report_items({"data_date": "2026-12-10"}, today) == []          # THP cũ: không có trường
+    assert proactive.daily_report_items({**CAL, "daily_report": {"date": "2026-12-30"}}, date(2026, 12, 31)) == []
+
+
+def contact(first_today=None, waiting=(), chat_type="group"):
+    return {"contacts": [{"name": "Ms Phương", "my_first_today": first_today, "my_messages_today": 0 if not first_today
+                          else 1, "chats": [{"platform": "whatsapp", "chat": "NH-1", "chat_type": chat_type,
+                                             "last_me": "2026-12-10 07:55",
+                                             "waiting": [{"time": t, "text": x} for t, x in waiting]}]}]}
+
+
+def test_morning_bulletin_items():
+    now = at(8, 2)
+    [it] = proactive.morning_bulletin_items(contact(), CAL, now)
+    assert it.key == "morning_bulletin:Ms Phương:2026-12-10" and "08:02 chưa thấy gửi bản tin sáng" in it.text
+    assert "whatsapp · NH-1" in it.text
+    assert proactive.morning_bulletin_items(contact("2026-12-10 07:55"), CAL, now) == []
+    assert proactive.morning_bulletin_items(contact(), CAL, at(8, 2, 31)) == []          # nghỉ lễ
+    assert proactive.morning_bulletin_items({"contacts": []}, CAL, now) == []
+
+
+def test_unanswered_items_after_10_minutes():
+    data = contact("2026-12-10 07:55", [("2026-12-10 09:50", "VCB sao rồi e"), ("2026-12-10 09:55", "??")])
+    assert proactive.unanswered_items(data, at(9, 59)) == []
+    [it] = proactive.unanswered_items(data, at(10, 0))
+    assert "Ms Phương nhắn 10 phút chưa trả lời (whatsapp · nhóm NH-1, từ 09:50, 2 tin): «VCB sao rồi e» / «??»" \
+        in it.text
+    assert it.key == "unanswered:Ms Phương:whatsapp:NH-1:2026-12-10 09:50"
+    assert it.until == at(12, 50).isoformat()
+    assert proactive.unanswered_items(contact(waiting=[]), at(10)) == []
+
+
+class AllClient(FakeClient):
+    async def call_tool(self, tool, args):
+        self.calls.append((self.server.name, tool, args))
+        if tool == "get_contact_activity":
+            return FakeResult(contact(None, [("2026-12-10 07:40", "chào e")]))
+        if tool == "get_portfolio_assistant":
+            return FakeResult({**CAL, "daily_report": {"date": "2026-12-09"}, "monthly_fees": [],
+                               "cash_in": {"today": []}})
+        if tool == "get_price_watch":
+            return FakeResult({"data_date": "2026-12-01", "stale": True})
+        return await super().call_tool(tool, args)
+
+
+def run_all(tmp_path, now, calls, sent, rules=None):
+    @asynccontextmanager
+    async def connect(server, timeout):
+        yield AllClient(server, calls)
+
+    async def send(text):
+        sent.append(text)
+
+    return anyio.run(lambda: proactive.run(servers(), SimpleNamespace(notify_dir=tmp_path), now, proactive.Policy(),
+                                           str, connect=connect, send=send, rules=rules))
+
+
+def test_morning_run_calls_each_tool_once_and_sends_new_kinds(tmp_path):
+    calls, sent = [], []
+    assert run_all(tmp_path, at(8, 31), calls, sent) == 1
+    # THP_DAY dùng chung cho monthly_fees + morning_bulletin: gọi đúng một lần; get_contact_activity cũng vậy
+    assert calls.count(("thp", "get_portfolio_assistant", {"days": 1})) == 1
+    assert calls.count(("comm-radar", "get_contact_activity", {"hours": 12})) == 1
+    assert "chưa thấy gửi bản tin sáng cho Ms Phương" in sent[0] and "nhắn 51 phút chưa trả lời" in sent[0]
+    calls.clear()
+    assert run_all(tmp_path, at(8, 36), calls, sent) == 0               # không lặp; hôm nay đã xét xong
+    assert ("thp", "get_portfolio_assistant", {"days": 1}) not in calls
+
+
+def test_daily_report_run_at_16(tmp_path):
+    calls, sent = [], []
+    rules = [r for r in proactive.RULES if r.kind == "daily_report"]
+    assert run_all(tmp_path, at(15, 59), calls, sent, rules) == 0 and calls == []
+    assert run_all(tmp_path, at(16, 0), calls, sent, rules) == 1 and "chưa chạy báo cáo THP hôm nay" in sent[0]
+    assert run_all(tmp_path, at(16, 5), calls, sent, rules) == 0
+    assert calls.count(("thp", "get_portfolio_assistant", {"days": 1})) == 1
+
+
+def test_disable_and_broken_rule_isolated(tmp_path, monkeypatch):
+    monkeypatch.setenv("PROACTIVE_DISABLE", "unanswered, thp")
+    kinds = {r.kind for r in proactive.active_rules()}
+    assert "unanswered" not in kinds and not any(r.source == "thp" for r in proactive.active_rules())
+    assert "directive" in kinds and "(tắt)" in proactive.describe()
+
+    async def boom(ctx):
+        raise RuntimeError("hỏng")
+    broken = proactive.Rule("broken", "x", "", "", lambda ctx: [sources.Step("a", "phone", "get_agenda", {"days": 7})],
+                            boom)
+    ok = [r for r in proactive.RULES if r.kind == "conflict"]
+    calls, sent = [], []
+    assert run_all(tmp_path, at(10), calls, sent, [broken, *ok]) == 1 and "Trùng lịch" in sent[0]
+
+
+def test_state_migrates_legacy_marks(tmp_path):
+    path = tmp_path / "proactive.json"
+    path.write_text(json.dumps({"thp_day": "2026-12-10", "noon_day": "2026-12-09", "receive_at": "x"}), encoding="utf-8")
+    state = proactive.State.load(path)
+    assert state.marks == {"thp": "2026-12-10", "cash_noon": "2026-12-09", "receive": "x"}
+    state.save(path)
+    assert "thp_day" not in json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_rules_declare_every_tool_they_call(tmp_path):
+    """make tokens kiểm theo Rule.tools: mọi tool một loại nhắc gọi phải được khai báo."""
+    declared = {(srv, t) for srv, tools in proactive.required_tools(proactive.RULES).items() for t in tools}
+    assert all(rule.tools for rule in proactive.RULES)
+    for hour, minute in ((8, 31), (9, 5), (12, 5), (15, 5), (16, 5), (21, 5)):
+        calls = []
+        (tmp_path / str(hour)).mkdir()
+        run_all(tmp_path / str(hour), at(hour, minute), calls, [])
+        assert calls and {(c[0], c[1]) for c in calls} <= declared, (hour, calls)

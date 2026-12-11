@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -35,7 +36,7 @@ class GitStore:
             "GIT_OPTIONAL_LOCKS": "0",
         }
 
-    def run(self, *args: str, check: bool = True) -> str:
+    def run(self, *args: str, check: bool = True, index: Path | None = None) -> str:
         cmd = ["git", f"--git-dir={self.git_dir}", f"--work-tree={self.work_tree}",
                "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "core.quotepath=false",
                "-c", "core.attributesFile=/dev/null",
@@ -44,7 +45,8 @@ class GitStore:
                "-c", "core.protectNTFS=false", "-c", "core.protectHFS=false",
                "-c", "user.name=central-brain",
                "-c", "user.email=guard@localhost", "-c", "commit.gpgSign=false", *args]
-        proc = subprocess.run(cmd, cwd=self.work_tree, env=self._env(), capture_output=True, text=True,
+        env = self._env() if index is None else {**self._env(), "GIT_INDEX_FILE": str(index)}
+        proc = subprocess.run(cmd, cwd=self.work_tree, env=env, capture_output=True, text=True,
                               encoding="utf-8", errors="replace", timeout=60, check=False)
         if check and proc.returncode != 0:
             raise GitError(f"git {args[0]}: {proc.stderr.strip()[:300]}")
@@ -76,6 +78,21 @@ class GitStore:
             return None
         self.run("commit", "-q", "--no-verify", "-m", message)
         return self.head()
+
+    def worktree_tree(self) -> str:
+        """Cây (tree) của workspace HIỆN TẠI, chụp qua index tạm: không commit, không đổi HEAD/index thật
+        (chỉ thêm object rời vào kho, git gc tự dọn). Dùng cho xem thử báo cáo."""
+        fd, name = tempfile.mkstemp(prefix="index-preview-", dir=self.git_dir)
+        os.close(fd)
+        index = Path(name)
+        index.unlink()  # git cần tự tạo index
+        try:
+            if self.head():
+                self.run("read-tree", "HEAD", index=index)
+            self.run("add", "-A", "-f", "--", ".", index=index)
+            return self.run("write-tree", index=index).strip()
+        finally:
+            index.unlink(missing_ok=True)
 
     def changed(self, base: str | None, head: str = "HEAD") -> list[tuple[str, str]]:
         """[(trạng thái A/M/D/R…, đường dẫn)] giữa base (None = cây rỗng) và head."""

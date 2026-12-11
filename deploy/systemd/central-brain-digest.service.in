@@ -9,12 +9,12 @@ User=@USER@
 Group=@GROUP@
 WorkingDirectory=@DIR@
 EnvironmentFile=@DIR@/.env
-Environment=CENTRAL_BRAIN_DIR=@DIR@
+Environment=CENTRAL_BRAIN_DIR=@DIR@ CENTRAL_BRAIN_ALIASES=@ALIASES@
 ExecStart=@DIR@/briefing/.venv/bin/python -I -m brain_briefing digest
 TimeoutStartSec=5min
-# /home ẩn (tmpfs): như guard + nhật ký của alias-guard (chỉ đọc; "-" = chưa có thì bỏ qua)
+# /home ẩn (tmpfs): như guard + nhật ký của alias-guard + bảng bí danh để báo cáo hiện tên thật (chỉ đọc; "-" = chưa có thì bỏ qua)
 ProtectHome=tmpfs
-BindReadOnlyPaths=@DIR@/briefing @DIR@/persona -@DIR@/data/state/alias-guard
+BindReadOnlyPaths=@DIR@/briefing @DIR@/persona -@DIR@/data/state/alias-guard -@ALIASES@
 BindPaths=@DIR@/data/workspace @DIR@/data/workspace.git @DIR@/data/guard
 ReadWritePaths=@DIR@/data/workspace @DIR@/data/workspace.git @DIR@/data/guard
 MemoryDenyWriteExecute=yes

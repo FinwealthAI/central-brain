@@ -281,3 +281,20 @@ def test_unsent_alert_is_redelivered(settings):
     assert deliver_alert(settings, None, sent.append) is True  # không có cảnh báo mới vẫn gửi bù
     assert sent == ["🛡 cảnh báo 1"] and not pending.exists()
     assert deliver_alert(settings, None, sent.append) is False
+
+
+def test_digest_dry_run_is_read_only(settings):
+    _run(settings)
+    _digest(settings, 1)  # đặt mốc
+    (settings.workspace / "MEMORY.md").write_text("ghi chú mới\n", encoding="utf-8")
+    _run(settings, 2)  # guard chụp thay đổi
+    state = settings.guard_dir / "state.json"
+    before = state.read_bytes()
+    store = GitStore(settings.workspace_git, settings.workspace)
+    head = store.head()
+    (settings.workspace / "MEMORY.md").write_text("chưa chụp\n", encoding="utf-8")
+    shown = []
+    run_digest(settings, shown.append, T0 + timedelta(minutes=3), dry_run=True)
+    assert shown and "MEMORY.md" in shown[0]
+    assert state.read_bytes() == before and store.head() == head  # không dời mốc, không commit
+    assert _digest(settings, 4) is not None  # lượt thật vẫn báo

@@ -307,11 +307,15 @@ def _tainted_paths(log_file: Path | None, since: datetime | None) -> set[str]:
     return out
 
 
-def _digest_text(store: GitStore, base: str, head: str, tainted: set[str], now: datetime) -> str | None:
+def _digest_text(store: GitStore, base: str, head: str, tainted: set[str], now: datetime,
+                 commit: str | None = None) -> str | None:
+    """head: commit hoặc tree (xem thử); commit: commit để đọc nhật ký guard (mặc định = head)."""
     changed = [(st, p) for st, p in store.changed(base, head) if not is_media_path(p)]
     mind = [(st, p) for st, p in changed if is_memory_path(p) or is_free_persona_path(p)]
     other = [(st, p) for st, p in changed if (st, p) not in mind]
-    subjects = [s for s in store.run("log", "--format=%s", f"{base}..{head}", check=False).splitlines() if s]
+    log_head = commit or head
+    subjects = ([s for s in store.run("log", "--format=%s", f"{base}..{log_head}", check=False).splitlines() if s]
+                if log_head != base else [])
     restored = sum(RESTORED_TAG in s for s in subjects)
     quarantined = sum(QUARANTINED_TAG in s for s in subjects)
     if not mind and not other and not restored and not quarantined:
@@ -336,20 +340,23 @@ def _digest_text(store: GitStore, base: str, head: str, tainted: set[str], now: 
 
 
 def run_digest(settings: Settings, send: Callable[[str], None], now: datetime | None = None,
-               tainted_log: Path | None = None) -> str | None:
+               tainted_log: Path | None = None, *, dry_run: bool = False) -> str | None:
     """Chụp workspace (guard) rồi gửi báo cáo thay đổi từ mốc lần trước. Gửi lỗi → KHÔNG dời mốc (lần sau gửi gộp).
-    Trả nội dung đã gửi (None nếu không có gì)."""
+    Trả nội dung đã gửi (None nếu không có gì).
+    dry_run: CHỈ ĐỌC — không chạy guard (không commit/khôi phục/cách ly), không dời mốc; báo cáo tới commit gần nhất."""
     now = now or datetime.now()
-    report = run_guard(settings, now)
-    if report.git_error:
-        raise GitError(report.git_error)
+    if not dry_run:
+        report = run_guard(settings, now)
+        if report.git_error:
+            raise GitError(report.git_error)
     lock = open(settings.guard_dir / "lock", "w")  # noqa: SIM115
     try:
         fcntl.flock(lock, fcntl.LOCK_EX)
         state_path = settings.guard_dir / "state.json"
         state = _load_state(state_path)
         store = GitStore(settings.workspace_git, settings.workspace)
-        head, base = store.head(), state.get("digest_from")
+        commit, base = store.head(), state.get("digest_from")
+        head = store.worktree_tree() if dry_run and commit else commit  # xem thử: gồm cả thay đổi chưa chụp
         text = None
         if head and base and head != base:
             since = None
@@ -358,10 +365,11 @@ def run_digest(settings: Settings, send: Callable[[str], None], now: datetime | 
                     since = datetime.fromisoformat(state["digest_at"])
                 except ValueError:
                     since = None
-            text = _digest_text(store, base, head, _tainted_paths(tainted_log, since), now)
+            text = _digest_text(store, base, head, _tainted_paths(tainted_log, since), now, commit)
         if text:
             send(text)
-        _save_state(state_path, {**state, "digest_from": head or base, "digest_at": now.astimezone().isoformat()})
+        if not dry_run:
+            _save_state(state_path, {**state, "digest_from": commit or base, "digest_at": now.astimezone().isoformat()})
         return text
     finally:
         lock.close()
