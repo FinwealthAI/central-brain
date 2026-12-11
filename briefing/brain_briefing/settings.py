@@ -59,6 +59,7 @@ class Settings:
     phone_listen: str = "127.0.0.1:8720"
     phone_ingest_token: str = ""  # Phím tắt iPhone gửi (POST /ingest)
     phone_mcp_token: str = ""  # gateway đọc (/mcp)
+    remind_token: str = ""  # comm-radar gửi việc vừa nhận (POST /remind) → lời nhắc iPhone; trống = tắt
     google_ics_urls: tuple[str, ...] = ()  # "địa chỉ bí mật ở định dạng iCal" của Google Calendar
     notify_dir: Path = DEFAULT_DIR / "data" / "notify"  # mốc đã báo iPhone (cron-notify)
 
@@ -89,6 +90,7 @@ class Settings:
             phone_listen=env.get("PHONE_LISTEN", "").strip() or "127.0.0.1:8720",
             phone_ingest_token=env.get("PHONE_INGEST_TOKEN", "").strip(),
             phone_mcp_token=env.get("PHONE_MCP_TOKEN", "").strip(),
+            remind_token=env.get("COMM_RADAR_REMIND_TOKEN", "").strip(),
             notify_dir=path("CENTRAL_BRAIN_NOTIFY_DIR", data / "notify"),
             google_ics_urls=tuple(u for u in re.split(r"[\s,]+", env.get("GOOGLE_CALENDAR_ICS_URLS", "")) if u),
         )

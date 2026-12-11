@@ -2,6 +2,8 @@
 
   POST /ingest  Phím tắt iPhone đẩy lịch / lời nhắc / sức khoẻ lên lúc máy đang mở khoá (Bearer PHONE_INGEST_TOKEN)
   /mcp          agent đọc LỊCH + LỜI NHẮC, chỉ đọc (Bearer PHONE_MCP_TOKEN); lịch gộp thêm Google Calendar qua iCal bí mật
+  POST /remind  comm-radar gửi việc vừa nhận → lời nhắc iPhone qua Gateway (Bearer COMM_RADAR_REMIND_TOKEN, chỉ từ
+                máy này, không qua tailnet). Xem remind.py.
 
 Số sức khoẻ KHÔNG ra MCP: code tự soạn một tin ngắn đẩy vào App OpenClaw, mỗi ngày một lần.
 
@@ -21,12 +23,13 @@ import logging
 import re
 import sqlite3
 import time
-from contextlib import closing
+from contextlib import asynccontextmanager, closing
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+import anyio
 import httpx
 import icalendar
 import recurring_ical_events
@@ -36,10 +39,10 @@ from mcp.types import ToolAnnotations
 from starlette.applications import Starlette
 from starlette.background import BackgroundTask
 from starlette.requests import Request
-from starlette.responses import PlainTextResponse
+from starlette.responses import JSONResponse, PlainTextResponse
 from starlette.routing import Route
 
-from . import gateway
+from . import gateway, remind
 from .settings import Settings
 
 log = logging.getLogger("brain_briefing.phone")
@@ -49,6 +52,7 @@ MAX_BODY = 256 * 1024
 MAX_ICS = 10 * 1024 * 1024
 MAX_LINES = 2000
 ICS_CACHE_SECONDS = 300
+REMIND_POLL_S = 30  # vòng lời nhắc iPhone: thử lại mỗi 30 giây (comm-radar gửi việc mới thì chạy ngay)
 FIELDS = ("calendar", "reminders", "sleep", "steps", "resting_hr")
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 NOT_ASLEEP = ("bed", "awake", "giường", "thức")  # nhãn giấc ngủ không tính là ngủ (Anh / Việt)
@@ -111,7 +115,8 @@ def parse_reminders(text: str, tz: ZoneInfo) -> tuple[list[dict], int]:
         except (ValueError, IndexError):
             bad += 1
             continue
-        if title:
+        # lời nhắc do comm-radar tạo (tên thật người khác): không lưu, để không lọt sang agent — xem remind.py
+        if title and not remind.is_marked(title):
             items.append({"due": due, "title": title})
     return items, bad
 
@@ -377,7 +382,22 @@ def check_config(settings: Settings) -> str:
         return "PHONE_INGEST_TOKEN phải khác PHONE_MCP_TOKEN"
     if settings.phone_listen.rsplit(":", 1)[0] != "127.0.0.1":
         return "PHONE_LISTEN chỉ được nghe 127.0.0.1 (mở ra tailnet bằng `tailscale serve`)"
+    remind_token = settings.remind_token
+    if remind_token:
+        if len(remind_token) < MIN_TOKEN_LEN:
+            return f"COMM_RADAR_REMIND_TOKEN phải ≥ {MIN_TOKEN_LEN} ký tự (hoặc để trống để tắt lời nhắc comm-radar)"
+        if remind_token in (ingest_token, mcp_token):
+            return "COMM_RADAR_REMIND_TOKEN phải khác PHONE_INGEST_TOKEN và PHONE_MCP_TOKEN"
     return ""
+
+
+# tailscale serve chuyển tiếp từ 127.0.0.1 nhưng gắn các header này: /remind chỉ nhận từ chính máy này
+FORWARDED_HEADERS = ("x-forwarded-for", "tailscale-user-login", "tailscale-user-name", "forwarded")
+
+
+def _local_only(request: Request) -> bool:
+    host = request.client.host if request.client else ""
+    return host in ("127.0.0.1", "::1") and not any(h in request.headers for h in FORWARDED_HEADERS)
 
 
 def create_app(settings: Settings, *, now=None) -> PhoneApp:
@@ -423,10 +443,65 @@ def create_app(settings: Settings, *, now=None) -> PhoneApp:
         log.info("nhận từ iPhone: %s", ", ".join(sorted(k for k in payload if k in FIELDS)) or "(trống)")
         return PlainTextResponse(summary, background=BackgroundTask(push_health, settings, store, received))
 
-    def lifespan(app):
-        return mcp.session_manager.run()
+    queue = remind.Queue(settings.phone_db.parent / "remind.sqlite") if settings.remind_token else None
+    wake = anyio.Event()
 
-    main = Starlette(routes=[Route("/ingest", receive_push, methods=["POST"])], lifespan=lifespan)
+    async def receive_remind(request: Request) -> JSONResponse:
+        if queue is None:
+            return JSONResponse({"error": "chưa bật (COMM_RADAR_REMIND_TOKEN trống)"}, status_code=404)
+        if not _local_only(request):
+            return JSONResponse({"error": "chỉ nhận từ máy này"}, status_code=403)
+        if not _bearer_ok(request.headers.get("authorization", ""), settings.remind_token):
+            return JSONResponse({"error": "sai token"}, status_code=401)
+        body = await request.body()
+        if len(body) > 16 * 1024:
+            return JSONResponse({"error": "quá lớn"}, status_code=413)
+        try:
+            item = remind.parse_request(json.loads(body))
+        except ValueError:
+            item = "Body phải là JSON"
+        if isinstance(item, str):
+            return JSONResponse({"error": item}, status_code=400)
+        created = queue.add(item, clock())
+        wake.set()
+        return JSONResponse({"queued": True, "duplicate": not created}, status_code=202)
+
+    async def rpc(method: str, params: dict, timeout: float) -> dict:
+        return await gateway._rpc_call(settings.gateway_url, settings.gateway_token, method, params, timeout=timeout)
+
+    async def alert() -> None:
+        await gateway.alert_phone(settings.gateway_url, settings.gateway_token, remind.ALERT_TITLE,
+                                  body=remind.ALERT_BODY)
+
+    async def report(text: str) -> None:
+        try:
+            await gateway.send(settings.gateway_url, settings.gateway_token, text,
+                               session_key=settings.briefing_session_key, label="Cảnh báo hệ thống")
+        except gateway.GatewayError as exc:
+            log.warning("không báo được lỗi lời nhắc vào App: %s", exc)
+
+    async def remind_worker() -> None:
+        nonlocal wake
+        assert queue is not None
+        while True:
+            try:
+                await remind.deliver(queue, rpc, clock(), alert=alert, report=report)
+            except Exception:  # vòng nền không được chết: lỗi lạ chỉ ghi log, lượt sau thử lại
+                log.exception("vòng lời nhắc iPhone lỗi")
+            with anyio.move_on_after(REMIND_POLL_S):
+                await wake.wait()
+            wake = anyio.Event()
+
+    @asynccontextmanager
+    async def lifespan(app):
+        async with mcp.session_manager.run(), anyio.create_task_group() as tg:
+            if queue is not None:
+                tg.start_soon(remind_worker)
+            yield
+            tg.cancel_scope.cancel()
+
+    main = Starlette(routes=[Route("/ingest", receive_push, methods=["POST"]),
+                             Route("/remind", receive_remind, methods=["POST"])], lifespan=lifespan)
     return PhoneApp(main, mcp_app, settings.phone_mcp_token)
 
 

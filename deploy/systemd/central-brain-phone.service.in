@@ -1,4 +1,5 @@
 # Nhận lịch / lời nhắc / sức khoẻ iPhone đẩy lên + MCP lịch (chỉ đọc). Code thuần, không gọi LLM.
+# Thêm: POST /remind (chỉ từ máy này) — comm-radar nhận việc → lời nhắc iPhone qua Gateway.
 # Nghe 127.0.0.1:8720; iPhone vào qua `tailscale serve --https=8720`. Mạng ra theo central-brain-.service.d/10-egress.conf.
 [Unit]
 Description=central-brain: lịch và dữ liệu iPhone

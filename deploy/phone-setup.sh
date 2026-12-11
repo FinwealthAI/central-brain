@@ -12,7 +12,7 @@ add() { # add KEY VALUE
   [ -z "$(tail -c1 "$ENV_FILE")" ] || echo >>"$ENV_FILE"
   printf '%s=%s\n' "$1" "$2" >>"$ENV_FILE"
 }
-for key in PHONE_INGEST_TOKEN PHONE_MCP_TOKEN; do
+for key in PHONE_INGEST_TOKEN PHONE_MCP_TOKEN COMM_RADAR_REMIND_TOKEN; do
   if [ -z "$(env_get "$key")" ]; then add "$key" "$(openssl rand -hex 32)"; echo "✓ Đã tạo $key"; fi
 done
 
@@ -40,4 +40,8 @@ Tiếp theo trên máy này:
 Điền vào Phím tắt trên iPhone (docs/phim-tat-iphone.md):
   URL:            https://$host:8720/ingest
   Authorization:  Bearer $(env_get PHONE_INGEST_TOKEN)
+
+Lời nhắc iPhone khi nhận việc trên comm-radar: thêm vào comm-radar/.env rồi chạy lại comm-radar (make up):
+  IPHONE_REMIND_URL=http://127.0.0.1:8720/remind
+  IPHONE_REMIND_TOKEN=<giá trị COMM_RADAR_REMIND_TOKEN trong .env của central-brain>
 MSG

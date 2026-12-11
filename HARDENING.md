@@ -67,6 +67,12 @@ gọi tool đi qua **chính sách của alias-guard** (`plugins/alias-guard/poli
 | Ghi lên iPhone của chủ | `calendar.add`/`reminders.add` | cho qua khi lượt chưa đọc dữ liệu người khác (từ 10/12/2026: chỉ tạo mục trên máy chủ, tự xoá được, không gửi ai); lượt đã nhiễm → **thẻ duyệt** (B2) |
 | Hành động | tool MCP không phải đọc, lệnh iPhone khác, tool lạ | **thẻ duyệt** (chỉ "Cho phép 1 lần"/"Từ chối", hết 10 phút = từ chối) |
 
+Ngoài agent (không qua LLM, không qua alias-guard): từ 11/12/2026, bấm **Nhận việc** trên comm-radar → comm-radar gọi
+`POST 127.0.0.1:8720/remind` của dịch vụ phone (token riêng `COMM_RADAR_REMIND_TOKEN`, chặn yêu cầu đi qua `tailscale
+serve`) → phone gọi Gateway `reminders.add`. comm-radar KHÔNG giữ token Gateway: bị chiếm cũng chỉ thêm được lời nhắc.
+Lời nhắc mang dấu `📡` ở đầu tên (tên thật người khác); `/ingest` bỏ các dòng có dấu này nên chúng không quay về agent
+qua `phone__get_agenda`. Chỉ tạo, không sửa / đánh dấu xong (App OpenClaw không có lệnh đó; chủ tự tick).
+
 Thẻ duyệt luôn hiện, kể cả khi sau này nới giai đoạn 1, cho hai trường hợp: **B1** ra ngoài / không rút lại được (tên
 tool có gửi/xoá/chuyển/thanh toán/mua/bán… → mức `critical`); **B2** trong cùng lượt agent đã đọc dữ liệu do người khác
 viết (comm-radar trừ `get_radar_health`, `finwealth` tin tức) — thẻ ghi "Lượt này đã đọc dữ liệu do người khác viết".
