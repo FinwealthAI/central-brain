@@ -23,12 +23,16 @@ Không có `BRAIN_GEMINI_KEY` thì chạy hoàn toàn bằng LM Studio.
 | health | Tailscale :8765/mcp | hồ sơ sức khoẻ gia đình (ẩn danh) |
 | thp | Tailscale :8770/mcp (máy chủ sonic) | Trợ lý danh mục: việc cần xử lý với khách, sự kiện, sở hữu ≥ 5% |
 | thp-write | Tailscale :8771/mcp (máy chủ sonic) | GHI vào THP qua dashboard: ngày CP về, phí lưu ký / lãi margin, chạy báo cáo — thẻ duyệt mỗi lần |
+| health-write | cùng URL với health | GHI hồ sơ sức khoẻ: dinh dưỡng, nhập phiếu, bảo hiểm, bồi thường — thẻ duyệt mỗi lần |
+| private-finance-write | cùng URL với private-finance | GHI sổ ví: đề xuất giao dịch/thẻ/bảo hiểm/mục tiêu rồi xác nhận — thẻ duyệt mỗi lần |
 
 Quy ước MCP nội bộ: mỗi server có **token đầy đủ** (cho chủ dùng qua Claude/Cursor) và **token chỉ đọc** (cho
 central-brain). Giai đoạn 1 (12/2026): central-brain vẫn dùng token chỉ đọc; agent thấy tool nào là do
 `toolFilter.include` (danh sách trắng) trong `config/openclaw.json`. Mở một tool ghi = thêm vào `toolFilter.include`
 + đổi sang token có quyền ghi; mỗi lần gọi vẫn qua thẻ duyệt. `make tokens` từ chối token thấy tool ghi, trừ
-tool khai báo tường minh trong `write_tools` của server đó ở `briefing/sources.toml` (hiện chỉ `thp-write`);
+tool khai báo tường minh trong `write_tools` của server đó ở `briefing/sources.toml` (hiện `thp-write`,
+`health-write`, `private-finance-write`; hai server sau dùng chung URL với server đọc, chỉ khác token
+`HEALTH_WRITE_MCP_TOKEN` / `PRIVATE_FINANCE_WRITE_MCP_TOKEN`);
 `hardening_check` đòi mọi tool ghi trong `toolFilter.include` đều đã khai báo ở đó.
 
 Bật MCP ghi THP: trên sonic đặt `THP_MCP_WRITE_TOKEN`, `DASHBOARD_SERVICE_TOKEN` (khác nhau, `openssl rand -hex 32`),
