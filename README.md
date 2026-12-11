@@ -22,12 +22,37 @@ Không có `BRAIN_GEMINI_KEY` thì chạy hoàn toàn bằng LM Studio.
 | private-finance | Tailscale :8090/mcp | ví cá nhân: sắp đến hạn, thẻ, ngân sách, nợ, mục tiêu |
 | health | Tailscale :8765/mcp | hồ sơ sức khoẻ gia đình (ẩn danh) |
 | thp | Tailscale :8770/mcp (máy chủ sonic) | Trợ lý danh mục: việc cần xử lý với khách, sự kiện, sở hữu ≥ 5% |
+| thp-write | Tailscale :8771/mcp (máy chủ sonic) | GHI vào THP qua dashboard: ngày CP về, phí lưu ký / lãi margin, chạy báo cáo — thẻ duyệt mỗi lần |
 
 Quy ước MCP nội bộ: mỗi server có **token đầy đủ** (cho chủ dùng qua Claude/Cursor) và **token chỉ đọc** (cho
 central-brain). Giai đoạn 1 (12/2026): central-brain vẫn dùng token chỉ đọc; agent thấy tool nào là do
 `toolFilter.include` (danh sách trắng) trong `config/openclaw.json`. Mở một tool ghi = thêm vào `toolFilter.include`
-+ đổi sang token có quyền ghi; mỗi lần gọi vẫn qua thẻ duyệt. `make tokens` hiện còn từ chối token thấy tool ghi —
-nới khi mở tool ghi đầu tiên.
++ đổi sang token có quyền ghi; mỗi lần gọi vẫn qua thẻ duyệt. `make tokens` từ chối token thấy tool ghi, trừ
+tool khai báo tường minh trong `write_tools` của server đó ở `briefing/sources.toml` (hiện chỉ `thp-write`);
+`hardening_check` đòi mọi tool ghi trong `toolFilter.include` đều đã khai báo ở đó.
+
+Bật MCP ghi THP: trên sonic đặt `THP_MCP_WRITE_TOKEN`, `DASHBOARD_SERVICE_TOKEN` (khác nhau, `openssl rand -hex 32`),
+`THP_MCP_DASHBOARD_URL`, `THP_MCP_WRITE_BIND` vào `.env` của THP → `./scripts/dashboard.sh restart` →
+`docker compose --profile mcp up -d --build thp_mcp_write`. Ở đây: thêm `THP_WRITE_MCP_URL` / `THP_WRITE_MCP_TOKEN` vào
+`.env` TRƯỚC, rồi mới thêm vào `config/openclaw.json` (Gateway tự nạp lại file; thiếu biến thì lần khởi động sau lỗi):
+```json5
+      // THP GHI (thp/thp_mcp/write.py): mỗi lần gọi tool ghi alias-guard hiện thẻ duyệt
+      "thp-write": {
+        url: "${THP_WRITE_MCP_URL}",
+        transport: "streamable-http",
+        headers: { Authorization: "Bearer ${THP_WRITE_MCP_TOKEN}" },
+        requestTimeoutMs: 30000,
+        toolFilter: { include: ["get_receive_pending", "set_receive_date", "record_monthly_fees", "run_daily_report",
+                                "get_job_status", "get_plan", "add_plan_order", "cancel_plan_order",
+                                "confirm_plan_order_done", "list_inbox_files", "run_msup_report", "run_msup_plan_image"] },
+      },
+```
+Kế hoạch chỉ đạo (THP và Ms Phương, tham số `portfolio`) sửa từng lệnh: thêm / bỏ / đã đạt. File giao dịch, khớp lệnh
+gửi kèm ngay trong chat App: lượt có file (khối `<file>` OpenClaw rút từ file) chạy bằng LLM nội bộ, không dự phòng cloud
+(alias-guard `before_model_resolve`, `attachments.mjs`); mọi yêu cầu gửi model cloud bị ẩn nội dung khối `<file>` (kể cả
+trong lịch sử) và che chuỗi dạng số TK. `thp_mcp_write` đọc bản Gateway lưu (`data/workspace{,/main}/media/inbound`,
+gắn chỉ đọc) theo tên file, đẩy vào hộp thư THP rồi chạy `run_daily_report(trade_file=…)` / `run_msup_report(…)`.
+Sau đó `make check && make tokens && sudo systemctl restart central-brain-gateway && make hardening`.
 
 **Hai tầng duyệt, khác nhau:** comm-radar duyệt *việc có thật không* (`candidate → open`, chưa thực thi gì);
 central-brain duyệt *từng hành động với thông số cụ thể* (thẻ trên App). Nhận/bỏ việc chỉ làm ở comm-radar.
@@ -41,6 +66,9 @@ chặn. **Báo cáo cuối ngày 21:00** (`brain-briefing digest`): bộ nhớ /
 trong 5 giờ tới; hai lịch trùng giờ (nhắc đừng nhận thêm lịch vào khung đó); 12:00 ngày thường tiền cổ tức về hôm nay
 mà chưa thấy nhắn soạn chứng từ rút trong Zalo Linh / Viber "THP Team Cu li" (`PROACTIVE_CASH_CHATS`, chat phải bật
 "Ra MCP" trong comm-radar); 15:00 tiền/CP cổ tức THP về hôm nay hoặc đã về mà DB chưa ghi (trước khi chạy báo cáo THP).
+CP cổ tức / thưởng / quyền mua đã phân bổ về TK (comm-radar `list_broker_events`: LLM trên máy đọc thư CTCK, không
+theo người gửi / tiêu đề) khớp lô THP đang chờ ngày về (`receive_pending`, mã + ĐKCC) → hỏi chủ; chủ nhắn lại thì agent
+ghi qua MCP ghi THP (`thp-write__set_receive_date`, thẻ duyệt). Hỏi THP tối đa mỗi giờ.
 **Tin tối 21:00**, chỉ gửi khi có mục: việc tồn hôm nay (comm-radar hạn tới hết hôm nay, lời nhắc iPhone tới hạn), sinh
 nhật / giỗ / cưới trong lịch trước 3 ngày, tin duyệt bồi thường bảo hiểm (gợi ý ghi vào private-finance), tin gấp vượt
 giới hạn. Giờ yên lặng 22:00–07:00 giữ tin gấp tới 07:00; tối đa 8 tin gấp/ngày (`PROACTIVE_QUIET_HOURS=22:00-07:00`,

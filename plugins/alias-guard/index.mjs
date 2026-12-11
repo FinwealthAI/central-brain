@@ -4,6 +4,8 @@
 //   before_tool_call     — (1) "/home/owner" (đường dẫn đã che) → thư mục nhà thật;
 //                          (2) chính sách (policy.mjs): đọc → cho qua; ghi bộ nhớ/tính cách → cho qua, ghi nhật ký nếu
 //                          lượt đã đọc dữ liệu người khác; file quy tắc/skills → chặn; mọi HÀNH ĐỘNG → thẻ duyệt trên App.
+//   before_model_resolve — lượt có file đính kèm (khối <file>) → model nội bộ, không dự phòng cloud (attachments.mjs).
+//   (before_model_request với model cloud còn ẩn nội dung mọi khối <file> và che chuỗi dạng số TK.)
 //   message_sending      — tin gửi chủ: bí danh → tên; mã tự sinh NG-/TC-xxxxx → tên (hỏi comm-radar, autonames.mjs).
 // Bật trong config/openclaw.json: plugins.entries["alias-guard"].hooks.allowModelRequest + allowConversationAccess.
 // Bảng: biến môi trường CENTRAL_BRAIN_ALIASES (systemd đặt, gắn chỉ đọc từ comm-radar/config/aliases.yaml).
@@ -13,6 +15,7 @@ import { hostname, userInfo } from "node:os";
 import path from "node:path";
 import { HostMask, TableFile, mapPayload } from "./aliasing.mjs";
 import { AutoNames } from "./autonames.mjs";
+import { LOCAL_MODEL, cloudSafe, isLocalProvider, localRoute, promptHasFile } from "./attachments.mjs";
 import { RunTaint, approvalRequest, decide, taintSource } from "./policy.mjs";
 
 function machineIdentity() {
@@ -61,12 +64,27 @@ export default {
     };
 
     api.on(
+      "before_model_resolve",
+      (event) => {
+        if (!promptHasFile(event?.prompt)) return undefined;
+        log.info?.(`alias-guard: lượt có file đính kèm → ${LOCAL_MODEL} (không gửi cloud)`);
+        return localRoute();
+      },
+      { priority: 1000 },
+    );
+
+    api.on(
       "before_model_request",
       (event, ctx) => {
         const provider = ctx?.modelProviderId ?? event.provider;
         const aliaser = table.get(); // ném lỗi = không gửi
         const stats = { changed: 0 };
-        const payload = mapPayload(event.payload, (s) => aliaser.toAliases(host.mask(s)), stats);
+        const local = isLocalProvider(provider);
+        const payload = mapPayload(
+          event.payload,
+          (s) => aliaser.toAliases(host.mask(local ? s : cloudSafe(s))),
+          stats,
+        );
         if (audit) {
           appendFileSync(
             audit,

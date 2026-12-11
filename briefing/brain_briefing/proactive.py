@@ -6,6 +6,9 @@
   cash_noon  12:00 ngày thường: tiền cổ tức về hôm nay mà chưa thấy nhắn xử lý (Zalo Linh, Viber
              nhóm THP Team Cu li — PROACTIVE_CASH_CHATS)                                         gửi ngay
   thp        15:00 ngày thường: tiền/CP cổ tức về hôm nay, đã về mà DB THP chưa ghi              gửi ngay
+  receive    comm-radar (LLM trên máy đọc thư CTCK) báo CP cổ tức / thưởng / quyền mua đã phân bổ về TK, khớp lô
+             THP đang chờ ngày về (receive_pending) → hỏi chủ ghi date_receive (agent gọi MCP ghi THP,
+             thẻ duyệt)                                                                             gửi ngay
   leftover   21:00: việc tồn hôm nay (comm-radar có hạn tới hết hôm nay, lời nhắc iPhone tới hạn)  tin tối
   special    sinh nhật / giỗ / kỷ niệm trong lịch, trước 3 ngày                                    tin tối
   claim      tin/mail duyệt bồi thường bảo hiểm → gợi ý ghi vào private-finance                   tin tối
@@ -53,6 +56,10 @@ SPECIAL_FOLDED = re.compile(r"\b(sinh nhat|birthday|ky niem|anniversary|thoi noi
 CLAIM_APPROVED = re.compile(r"(duyet|chap thuan|chi tra|thanh toan|approved|da giai quyet|ket qua giai quyet)")
 CLAIM_QUERIES = ("bồi thường", "claim")
 OWNER = "TÔI"  # comm-radar ghi người gửi là chủ nhân bằng chữ này (pseudonym.ME)
+# Sự kiện "CP đã phân bổ về TK" do comm-radar trích (LLM trên máy, không phụ thuộc người gửi / tiêu đề thư)
+RECEIVE_DAYS = 3          # sự kiện có ngày hiệu lực trong 3 ngày gần nhất
+RECEIVE_EX_SLACK = 7      # GDKHQ (ngày ghi dòng CP trong DB THP) trước ĐKCC 1 ngày làm việc; cho dư lễ / cuối tuần
+RECEIVE_EVERY = timedelta(hours=1)  # có sự kiện thì hỏi THP tối đa mỗi giờ một lần
 
 
 def log(msg: str) -> None:
@@ -85,6 +92,7 @@ class State:
     thp_day: str = ""
     noon_day: str = ""
     evening_day: str = ""
+    receive_at: str = ""  # lần cuối hỏi THP lô CP chờ ngày về (ISO)
 
     @classmethod
     def load(cls, path: Path) -> State:
@@ -331,6 +339,60 @@ def cash_noon_items(cash: list[dict], named: set[str], generic: bool, chats: lis
                       + (f" ({where})" if where else "") + ":\n" + "\n".join(lines))]
 
 
+def _iso_day(text: Any) -> date | None:
+    try:
+        return date.fromisoformat(str(text)[:10])
+    except ValueError:
+        return None
+
+
+def receive_items(events: list[dict], pending: list[dict]) -> list[Item]:
+    """Lô CP THP chờ ngày về (receive_pending) khớp sự kiện share_allocation của comm-radar: cùng mã, ngày về ≥ GDKHQ
+    và ĐKCC trong [GDKHQ, GDKHQ + 7 ngày]. Sự kiện không có ĐKCC chỉ khớp khi mã đó có MỘT lô đang chờ.
+    Một tin cho mỗi ngày về; tin ghi sẵn câu lệnh để chủ gõ (agent gọi MCP ghi THP, có thẻ duyệt)."""
+    by_day: dict[date, list[str]] = {}
+    keys: dict[date, list[str]] = {}
+    asks: dict[date, list[str]] = {}
+    for p in pending:
+        sym = str(p.get("symbol") or "").upper()
+        ex = _iso_day(p.get("ex_date"))
+        if not sym or ex is None:
+            continue
+        lots = sum(str(q.get("symbol") or "").upper() == sym for q in pending)
+        cands = []
+        for e in events:
+            day, record = _iso_day(e.get("effective_date")), _iso_day(e.get("record_date"))
+            if str(e.get("symbol") or "").upper() != sym or day is None or day < ex:
+                continue
+            if record is not None and not ex <= record <= ex + timedelta(days=RECEIVE_EX_SLACK):
+                continue
+            if record is None and lots != 1:
+                continue
+            cands.append((day, record, e))
+        if not cands:
+            continue
+        day, record, e = min(cands, key=lambda c: c[0])  # lần phân bổ sớm nhất sau GDKHQ
+        accounts = p.get("accounts") or []
+        kind = "CP quyền mua" if p.get("rights") else "CP cổ tức/thưởng"
+        try:
+            qty = f"{int(p.get('qty') or 0):,}".replace(",", ".")
+        except (TypeError, ValueError):
+            qty = str(p.get("qty"))
+        detail = " ".join(str(e.get("detail") or "").split())[:90]
+        by_day.setdefault(day, []).append(
+            f"• {sym} — {kind}, GDKHQ {ex:%d/%m/%Y}: {qty} CP · {len(accounts)} TK"
+            + (f" ({', '.join(map(str, accounts))})" if accounts else "")
+            + (f" — ĐKCC {record:%d/%m}" if record else "") + (f": {detail}" if detail else ""))
+        keys.setdefault(day, []).append(f"{sym}:{ex}")
+        asks.setdefault(day, []).append(f"{sym} GDKHQ {ex:%d/%m/%Y}")
+    return [Item(key=f"receive:{day}:" + ",".join(sorted(keys[day])), kind="receive", urgent=True,
+                 until=datetime.combine(day + timedelta(days=7), time(23, 59)).isoformat(),
+                 text=f"📦 CTCK báo đã phân bổ CP về TK ngày {day:%d/%m/%Y} (comm-radar đọc từ thư). Lô THP đang chờ "
+                      f"ngày về:\n" + "\n".join(lines) + "\nĐúng thì nhắn: \"Ghi ngày về THP "
+                      + "; ".join(asks[day]) + f" = {day:%d/%m/%Y}\" (có thẻ duyệt trước khi ghi).")
+            for day, lines in sorted(by_day.items())]
+
+
 def leftover_items(tasks: list[dict], reminders: list[dict], now: datetime) -> list[Item]:
     """21:00: việc có hạn tới hết hôm nay (kể cả quá hạn) chưa xong + lời nhắc iPhone tới hạn chưa hoàn thành."""
     end = datetime.combine(now.date(), time(23, 59, 59), tzinfo=now.tzinfo)
@@ -447,6 +509,8 @@ def steps(now: datetime, state: State) -> list[sources.Step]:
         out.append(sources.Step("thp", "thp", "get_portfolio_assistant", {"days": 7}, big))
     if now.weekday() < 5 and _in(now, NOON_WINDOW) and state.noon_day != today:
         out.append(sources.Step("noon", "thp", "get_portfolio_assistant", {"days": 1}, big))
+    out.append(sources.Step("receive", "comm-radar", "list_broker_events",
+                            {"kind": "share_allocation", "days": RECEIVE_DAYS}, big))
     if _in(now, EVENING_WINDOW) and state.evening_day != today:
         hours = int((datetime.combine(now.date(), time(23, 59), tzinfo=now.tzinfo) - now).total_seconds() // 3600) + 1
         out.append(sources.Step("leftover", "comm-radar", "list_tasks",
@@ -473,6 +537,22 @@ async def _cash_noon(servers, now: datetime, result: dict, chats: list[tuple[str
         named |= n
         generic = generic or g
     return cash_noon_items(cash, named, generic, chats, now.date())
+
+
+async def _receive(servers, now: datetime, state: State, events: list[dict], *, connect) -> list[Item] | None:
+    """Vòng 2 khi comm-radar có sự kiện phân bổ CP: hỏi THP lô chờ ngày về (tối đa mỗi giờ một lần).
+    None = chưa tới lượt hỏi / không hỏi được."""
+    last = _dt(state.receive_at, now.tzinfo)
+    if last is not None and now - last < RECEIVE_EVERY:
+        return None
+    [outcome] = await mcpcall.run_steps(servers, [sources.Step("receive_thp", "thp", "get_portfolio_assistant",
+                                                               {"days": 1}, 50_000)], connect=connect)
+    data = _json(outcome)
+    if data is None:
+        return None
+    state.receive_at = now.isoformat()
+    pending = [p for p in data.get("receive_pending") or [] if isinstance(p, dict) and p.get("symbol")]
+    return receive_items(events, pending) if pending else []
 
 
 async def collect(servers: dict[str, sources.Server], now: datetime, state: State, *, connect=None,
@@ -507,6 +587,10 @@ async def collect(servers: dict[str, sources.Server], now: datetime, state: Stat
                 items += found
         elif title == "leftover":
             leftover_tasks = data.get("tasks") or []
+        elif title == "receive":
+            events = [e for e in data.get("events") or [] if isinstance(e, dict)]
+            if events:
+                items += await _receive(servers, now, state, events, connect=connect) or []
     if leftover_tasks is not None and reminders is not None:  # đủ cả hai nguồn mới chốt (thiếu thì lượt sau thử lại)
         state.evening_day = now.date().isoformat()
         items += leftover_items(leftover_tasks, reminders, now)

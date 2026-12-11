@@ -24,6 +24,16 @@ token_env = "HEALTH_MCP_TOKEN"
 url_env = "THP_MCP_URL"
 token_env = "THP_MCP_TOKEN"
 
+# MCP GHI của THP (thp/thp_mcp/write.py, container thp_mcp_write): agent gọi khi chủ yêu cầu, mỗi lần qua thẻ duyệt.
+# Bản tin / nhắc chủ động KHÔNG dùng server này. Thiếu URL/token trong .env → bỏ qua.
+[servers.thp-write]
+url_env = "THP_WRITE_MCP_URL"
+token_env = "THP_WRITE_MCP_TOKEN"
+write_tools = [
+  "set_receive_date", "record_monthly_fees", "run_daily_report",
+  "run_msup_report", "run_msup_plan_image", "add_plan_order", "cancel_plan_order", "confirm_plan_order_done",
+]
+
 [servers.phone]
 url = "http://127.0.0.1:8720/mcp"
 token_env = "PHONE_MCP_TOKEN"

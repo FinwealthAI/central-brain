@@ -426,6 +426,12 @@ def check_sources_match(rep: Report, cfg: Any, sources_path: Path = ROOT / "brie
                   f"MCP {name}: openclaw.json và sources.toml cùng URL + biến token",
                   f"MCP {name}: openclaw.json ({url}, {token_var}) khác sources.toml "
                   f"({s.get('url') or '${' + str(s.get('url_env')) + '}'}, {s.get('token_env')})")
+        include = get(srv, "toolFilter.include")
+        declared = set(s.get("write_tools") or [])
+        named = {t for t in include if WRITE_NAME.match(t)} if isinstance(include, list) else set()
+        stray = sorted(named - declared)
+        rep.check(not stray, f"MCP {name}: tool ghi agent thấy đều đã khai báo write_tools trong sources.toml",
+                  f"MCP {name}: tool ghi trong toolFilter.include chưa khai báo write_tools: {', '.join(stray)}")
 
 
 def check_resolved_urls(rep: Report, env: dict[str, str], url_vars: set[str] | None = None) -> None:

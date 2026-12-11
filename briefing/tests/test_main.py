@@ -94,3 +94,26 @@ def test_settings_defaults():
     s = Settings.from_env({"CENTRAL_BRAIN_DIR": "/srv/brain"})
     assert str(s.workspace) == "/srv/brain/data/workspace" and str(s.workspace_git) == "/srv/brain/data/workspace.git"
     assert str(s.taint_log) == "/srv/brain/data/state/alias-guard/tainted-writes.jsonl"
+
+
+def test_check_tokens_declared_write_tools(run, servers_inproc, capsys, sources_file):
+    from tests.conftest import SOURCES
+    one = SOURCES.replace('token_env = "PF_TOKEN"\n', 'token_env = "PF_TOKEN"\nwrite_tools = ["propose_transaction"]\n')
+    sources_file.write_text(one, encoding="utf-8")
+    assert run("check-tokens") == 1
+    out = capsys.readouterr().out
+    assert "✗ private-finance: token mở 1 tool GHI: rename_account" in out
+    both = one.replace('["propose_transaction"]', '["propose_transaction", "rename_account"]')
+    sources_file.write_text(both, encoding="utf-8")
+    assert run("check-tokens") == 0
+    assert "✓ private-finance: 3 tool, 2 tool ghi đã khai báo (propose_transaction, rename_account)" in \
+        capsys.readouterr().out
+
+
+def test_brief_cannot_call_write_tool(tmp_path):
+    from brain_briefing import sources
+    bad = tmp_path / "s.toml"
+    bad.write_text('[servers.x]\nurl = "http://127.0.0.1/mcp"\ntoken_env = "T"\nwrite_tools = ["set_x"]\n'
+                   '[[morning]]\ntitle = "a"\nserver = "x"\ntool = "set_x"\n', encoding="utf-8")
+    with pytest.raises(sources.SourceError, match="không được gọi tool ghi"):
+        sources.load(bad, {})

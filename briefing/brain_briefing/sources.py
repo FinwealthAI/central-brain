@@ -22,6 +22,9 @@ class Server:
     name: str
     url: str
     token: str = field(repr=False)
+    # tool GHI được phép mở với token này (khai báo tường minh trong sources.toml: `write_tools = [...]`). Agent vẫn
+    # chỉ thấy tool có trong toolFilter.include, và mỗi lần gọi tool ghi alias-guard hiện thẻ duyệt.
+    write_tools: frozenset[str] = frozenset()
 
     @property
     def configured(self) -> bool:
@@ -59,7 +62,10 @@ def load(path: Path, env: Mapping[str, str] | None = None) -> tuple[dict[str, Se
         token = env.get(raw.get("token_env") or "", "")
         if raw.get("enabled", True) is False:
             url = ""
-        servers[name] = Server(name, str(url).strip(), str(token).strip())
+        writes = raw.get("write_tools") or []
+        if not isinstance(writes, list) or not all(isinstance(w, str) and w.strip() for w in writes):
+            raise SourceError(f"servers.{name}.write_tools phải là danh sách tên tool")
+        servers[name] = Server(name, str(url).strip(), str(token).strip(), frozenset(w.strip() for w in writes))
 
     briefs: dict[str, list[Step]] = {}
     for kind in KINDS:
@@ -71,6 +77,8 @@ def load(path: Path, env: Mapping[str, str] | None = None) -> tuple[dict[str, Se
             server = _str(raw, "server", where)
             if server not in servers:
                 raise SourceError(f"{where}: server '{server}' không có trong [servers]")
+            if _str(raw, "tool", where) in servers[server].write_tools:
+                raise SourceError(f"{where}: bản tin không được gọi tool ghi '{raw['tool']}'")
             args = raw.get("args") or {}
             if not isinstance(args, dict):
                 raise SourceError(f"{where}: args phải là bảng")

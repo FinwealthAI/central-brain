@@ -108,17 +108,22 @@ async def _check_tokens(settings: Settings, expect: list[str]) -> int:
             failed = True
             continue
         names = {t.name for t in tools}
-        writes = sorted(t.name for t in tools if mcpcall.is_write_tool(t))
+        all_writes = sorted(t.name for t in tools if mcpcall.is_write_tool(t))
+        writes = [w for w in all_writes if w not in server.write_tools]  # tool ghi KHÔNG khai báo trong sources.toml
+        allowed = [w for w in all_writes if w in server.write_tools]
         missing = sorted(needed.get(name, set()) - names)
         if writes:
-            print(f"✗ {name}: token mở {len(writes)} tool GHI: {', '.join(writes)} — cấp token chỉ đọc")
+            print(f"✗ {name}: token mở {len(writes)} tool GHI: {', '.join(writes)} — cấp token chỉ đọc"
+                  + (" (hoặc khai báo trong write_tools của sources.toml)" if server.write_tools else ""))
             failed = True
         if missing:
             print(f"✗ {name}: thiếu tool bản tin cần: {', '.join(missing)}")
             failed = True
         if not writes and not missing:
             need = len(needed.get(name, ()))
-            print(f"✓ {name}: {len(names)} tool, đều chỉ đọc"
+            kind = (f"{len(allowed)} tool ghi đã khai báo ({', '.join(allowed)}), mỗi lần gọi hiện thẻ duyệt"
+                    if allowed else "đều chỉ đọc")
+            print(f"✓ {name}: {len(names)} tool, {kind}"
                   + (f"; đủ {need} tool bản tin cần" if need else " (bản tin không dùng server này)"))
     return 1 if failed else 0
 

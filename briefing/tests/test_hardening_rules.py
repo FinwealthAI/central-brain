@@ -51,6 +51,14 @@ def test_sources_mismatch_fails(tmp_path, text):
     assert _run(CFG, _sources(tmp_path, text)) >= 1
 
 
+def test_write_tools_in_include_must_be_declared(tmp_path):
+    cfg = {"mcp": {"servers": {"a": {"url": "${A_MCP_URL}", "headers": {"Authorization": "Bearer ${A_TOKEN}"},
+                                     "toolFilter": {"include": ["get_x", "set_receive_date", "run_daily_report"]}}}}}
+    base = '[servers.a]\nurl_env = "A_MCP_URL"\ntoken_env = "A_TOKEN"\n'
+    assert _run(cfg, _sources(tmp_path, base)) == 1                                   # set_ chưa khai báo
+    assert _run(cfg, _sources(tmp_path, base + 'write_tools = ["set_receive_date", "run_daily_report"]\n')) == 0
+
+
 def test_repo_config_matches_repo_sources():
     """openclaw.json thật (JSON5 → đọc thô các khối server) khớp sources.toml thật."""
     text = (ROOT / "config" / "openclaw.json").read_text(encoding="utf-8")

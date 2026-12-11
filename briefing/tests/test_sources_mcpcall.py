@@ -14,7 +14,11 @@ REPO_SOURCES = Path(__file__).resolve().parents[1] / "sources.toml"
 
 def test_repo_sources_toml_is_valid():
     servers, briefs = sources.load(REPO_SOURCES, env={})
-    assert set(servers) == {"comm-radar", "finwealth", "private-finance", "health", "thp", "phone"}
+    assert set(servers) == {"comm-radar", "finwealth", "private-finance", "health", "thp", "thp-write", "phone"}
+    # chỉ server ghi của THP được mở tool ghi, và chỉ đúng các tool này
+    assert {n: sorted(s.write_tools) for n, s in servers.items() if s.write_tools} == \
+        {"thp-write": ["add_plan_order", "cancel_plan_order", "confirm_plan_order_done", "record_monthly_fees",
+                       "run_daily_report", "run_msup_plan_image", "run_msup_report", "set_receive_date"]}
     assert briefs["morning"] and briefs["weekly"]
     assert not any(s.configured for s in servers.values())  # không có token trong môi trường test
 

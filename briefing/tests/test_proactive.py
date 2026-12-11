@@ -168,6 +168,8 @@ class FakeClient:
                 {"start": "2026-12-10 16:30", "end": "17:30", "title": "B"}]})
         if tool == "search_recent_discussions":
             return FakeResult({"messages": []})
+        if tool == "list_broker_events":
+            return FakeResult({"events": []})
         if tool == "get_portfolio_assistant":
             return FakeResult({"cash_in": {"today": [{"code": "FPT", "kind": "cash", "accounts": 1,
                                                       "receive": "1đ", "recorded": True}]}})
@@ -354,3 +356,93 @@ def test_noon_end_to_end(tmp_path, linh, expect):
     if expect:
         assert "chưa thấy nhắn soạn chứng từ rút" in sent[0] and "FPT" in sent[0]
     assert json.loads((tmp_path / "proactive.json").read_text(encoding="utf-8"))["noon_day"] == "2026-12-10"
+
+
+# ------------------------------------------------------------------ CP đã phân bổ (comm-radar) → ghi date_receive THP
+
+def ev(symbol, record, day="2026-12-10", detail="Cổ tức bằng cổ phiếu 10:1"):
+    return {"kind": "share_allocation", "symbol": symbol, "record_date": record, "effective_date": day,
+            "detail": detail, "time": f"{day} 08:43", "chat": "Mail công ty"}
+
+
+PENDING = [
+    {"symbol": "VDS", "ex_date": "2026-10-30", "qty": 12000, "accounts": ["TK#AAA111", "Cô Lan"], "rights": False},
+    {"symbol": "CLI", "ex_date": "2026-09-18", "qty": 500, "accounts": ["TK#AAA111"], "rights": True},
+    {"symbol": "DSH", "ex_date": "2026-09-01", "qty": 100, "accounts": [], "rights": False},  # khác đợt (ĐKCC xa)
+    {"symbol": "TCB", "ex_date": "2026-10-29", "qty": 1000000, "accounts": ["TK#BBB222"], "rights": False},
+]
+
+
+def test_receive_items_match_symbol_and_record_date():
+    events = [ev("VDS", "2026-11-02"), ev("CLI", "2026-09-21", detail="Thực hiện quyền 1:1"), ev("DSH", "2026-10-29"),
+              ev("FPT", "2026-11-30")]
+    [item] = proactive.receive_items(events, PENDING)
+    assert item.urgent and item.key == "receive:2026-12-10:CLI:2026-09-18,VDS:2026-10-30"
+    assert ("• VDS — CP cổ tức/thưởng, GDKHQ 30/10/2026: 12.000 CP · 2 TK (TK#AAA111, Cô Lan) — ĐKCC 02/11: "
+            "Cổ tức bằng cổ phiếu 10:1") in item.text
+    assert "CLI — CP quyền mua" in item.text and "DSH" not in item.text and "TCB" not in item.text
+    assert '"Ghi ngày về THP VDS GDKHQ 30/10/2026; CLI GDKHQ 18/09/2026 = 10/12/2026"' in item.text \
+        or '"Ghi ngày về THP CLI GDKHQ 18/09/2026; VDS GDKHQ 30/10/2026 = 10/12/2026"' in item.text
+
+
+def test_receive_items_without_record_date_needs_single_lot_and_not_before_ex():
+    one = [{"symbol": "VIB", "ex_date": "2026-09-10", "qty": 95000, "accounts": ["TK#C"], "rights": False}]
+    [item] = proactive.receive_items([ev("VIB", None, day="2026-11-09")], one)
+    assert "ngày 09/11/2026" in item.text and "ĐKCC" not in item.text
+    two = one + [{"symbol": "VIB", "ex_date": "2026-11-20", "qty": 1, "accounts": [], "rights": False}]
+    assert proactive.receive_items([ev("VIB", None, day="2026-11-09")], two) == []
+    assert proactive.receive_items([ev("VIB", None, day="2026-09-01")], one) == []   # trước GDKHQ
+    # hai sự kiện cùng mã: lấy lần phân bổ sớm nhất
+    [item] = proactive.receive_items([ev("VIB", "2026-09-11", day="2026-11-12"),
+                                      ev("VIB", "2026-09-11", day="2026-11-09")], one)
+    assert item.key.startswith("receive:2026-11-09:")
+
+
+class ReceiveClient(FakeClient):
+    async def call_tool(self, tool, args):
+        self.calls.append((self.server.name, tool, args))
+        if tool == "list_broker_events":
+            return FakeResult({"events": [ev("VDS", "2026-11-02"), ev("SIP", "2026-11-20")]})
+        if tool == "get_portfolio_assistant":
+            return FakeResult({"receive_pending": PENDING})
+        if tool == "list_tasks":
+            return FakeResult({"tasks": []})
+        if tool == "get_agenda":
+            return FakeResult({"calendar": [], "reminders": []})
+        return FakeResult({"messages": []})
+
+
+def test_receive_end_to_end_asks_thp_hourly(tmp_path):
+    calls, sent = [], []
+
+    @asynccontextmanager
+    async def connect(server, timeout):
+        yield ReceiveClient(server, calls)
+
+    async def send(text):
+        sent.append(text)
+
+    settings = SimpleNamespace(notify_dir=tmp_path)
+    run = lambda now: proactive.run(servers(), settings, now, proactive.Policy(), str,  # noqa: E731
+                                    connect=connect, send=send)
+    assert anyio.run(run, at(9)) == 1
+    assert "VDS" in sent[0] and "= 10/12/2026" in sent[0] and "TCB" not in sent[0] and "SIP" not in sent[0]
+    assert ("comm-radar", "list_broker_events", {"kind": "share_allocation", "days": 3}) in calls
+    calls.clear()
+    assert anyio.run(run, at(9, 30)) == 0  # chưa đủ 1 giờ: không hỏi THP lại
+    assert not any(c[0] == "thp" for c in calls)
+    assert anyio.run(run, at(10, 5)) == 0 and any(c[0] == "thp" for c in calls)  # hỏi lại, nhưng không báo trùng
+    assert len(sent) == 1
+
+
+def test_no_events_no_thp_call(tmp_path):
+    calls = []
+
+    @asynccontextmanager
+    async def connect(server, timeout):
+        yield FakeClient(server, calls)
+
+    anyio.run(lambda: proactive.run(servers(), SimpleNamespace(notify_dir=tmp_path), at(9), proactive.Policy(), str,
+                                    connect=connect, send=lambda text: anyio.sleep(0)))
+    assert ("comm-radar", "list_broker_events", {"kind": "share_allocation", "days": 3}) in calls
+    assert not any(c[0] == "thp" for c in calls)

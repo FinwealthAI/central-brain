@@ -304,6 +304,22 @@
         requestTimeoutMs: 20000,
         toolFilter: { include: ["get_portfolio_assistant", "get_ownership", "get_thp_status"] },
       },
+      // THP ghi (thp_mcp_write → /api/svc/* của dashboard): ngày về, phí tháng, kế hoạch, chạy báo cáo THP & Ms Phương.
+      // Tool không khớp READ_MCP nên alias-guard hiện thẻ duyệt mỗi lần gọi.
+      "thp-write": {
+        url: "${THP_WRITE_MCP_URL}",
+        transport: "streamable-http",
+        headers: { Authorization: "Bearer ${THP_WRITE_MCP_TOKEN}" },
+        requestTimeoutMs: 30000,
+        toolFilter: {
+        include: [
+          "get_receive_pending", "set_receive_date", "record_monthly_fees", "run_daily_report", "get_job_status",
+          // kế hoạch chỉ đạo THP & Ms Phương (portfolio "thp" | "msup"), hộp thư file, báo cáo Ms Phương
+          "get_plan", "add_plan_order", "cancel_plan_order", "confirm_plan_order_done",
+          "list_inbox_files", "run_msup_report", "run_msup_plan_image",
+        ],
+      },
+      },
     },
   },
 
