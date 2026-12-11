@@ -284,6 +284,12 @@
             "get_records",
             "list_lab_tests",
             "get_lab_trend",
+            // Bảo hiểm & chi phí (chỉ đọc): hợp đồng nhân thọ/sức khoẻ kèm giá trị tài khoản theo sao kê, bồi thường, BHXH
+            "list_insurance",
+            "get_insurance_terms",
+            "list_claims",
+            "get_cost_summary",
+            "get_social_insurance",
           ],
         },
       },
