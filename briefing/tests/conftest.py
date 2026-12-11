@@ -1,5 +1,10 @@
 from __future__ import annotations
 
+import os
+
+# Tên nhà đầu tư (rules/msup.py) đọc từ .env lúc nạp module: đặt trước khi import brain_briefing.
+os.environ.setdefault("TRADE_DIRECTIVE_INVESTOR", "Ms Lan")
+
 from contextlib import asynccontextmanager
 from pathlib import Path
 

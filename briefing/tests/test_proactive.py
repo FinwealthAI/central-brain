@@ -531,10 +531,10 @@ def test_no_events_no_thp_call(tmp_path):
     assert not any(c[:2] == ("thp", "get_portfolio_assistant") for c in calls)
 
 
-# ------------------------------------------------------------------ canh giá THP + chỉ đạo Ms Phương
+# ------------------------------------------------------------------ canh giá THP + chỉ đạo Ms Lan
 
 def _order(**kw):
-    base = {"portfolio": "Ms Phương", "symbol": "VCB", "side": "Mua", "price": "46,9", "guide": "≤47",
+    base = {"portfolio": "Ms Lan", "symbol": "VCB", "side": "Mua", "price": "46,9", "guide": "≤47",
             "gap_label": "+0,2%", "met": True, "near": True, "size": "500 M"}
     return {**base, **kw}
 
@@ -551,7 +551,7 @@ def test_price_watch_items_buy_only_today_not_manual():
               ]}
     items = proactive.price_watch_items(result, today)
     assert [it.kind for it in items] == ["price_watch", "price_watch"] and all(it.urgent for it in items)
-    assert items[0].text == ("📈 Ms Phương · MUA VCB ĐẠT giá: 46,9 (chỉ đạo ≤47) · 500 M — canh giá 10:25 "
+    assert items[0].text == ("📈 Ms Lan · MUA VCB ĐẠT giá: 46,9 (chỉ đạo ≤47) · 500 M — canh giá 10:25 "
                              "(Giá 10:15 10/12)")
     assert "sắp chạm giá: 19,8 (chỉ đạo ≤19,5, −1,5%)" in items[1].text and "TK#ABC123" in items[1].text
     assert "⚠ room còn 900K CP" in items[1].text
@@ -578,13 +578,13 @@ def test_directive_items_buy_and_change():
         {"id": 9, "symbol": "VIB", "action": "buy", "price": "12,5", "amount": None, "plan_amount": None, "quote": "x"},
         {"id": 10, "symbol": "", "action": "buy", "price": "1"},                     # thiếu mã: bỏ
         {"id": 11, "symbol": "FPT", "action": "buy", "price": None},                 # thiếu giá: bỏ
-        {"id": 12, "symbol": "FPT", "action": "buy", "price": "45", "portfolio": "thp"},  # không phải Ms Phương
+        {"id": 12, "symbol": "FPT", "action": "buy", "price": "45", "portfolio": "thp"},  # không phải Ms Lan
     ], now)
     assert [it.key for it in items] == ["directive:7", "directive:8", "directive:9"]
     assert "«IMP mua tiếp từ 29k cho 50tr tiếp nha e» → MUA IMP giá ≤ 29 · 50M" in items[0].text
-    assert '"Thêm vào kế hoạch Ms Phương: mua IMP giá 29 giá trị 50M, rồi chạy lại kế hoạch Ms Phương"' in items[0].text
+    assert '"Thêm vào kế hoạch Ms Lan: mua IMP giá 29 giá trị 50M, rồi chạy lại kế hoạch Ms Lan"' in items[0].text
     assert "đổi giá MUA MBB 16,5 → 16,9" in items[1].text
-    assert '"Kế hoạch Ms Phương: đổi giá mua MBB từ 16,5 thành 16,9, rồi chạy lại kế hoạch Ms Phương"' in items[1].text
+    assert '"Kế hoạch Ms Lan: đổi giá mua MBB từ 16,5 thành 16,9, rồi chạy lại kế hoạch Ms Lan"' in items[1].text
     assert "giá trị chưa rõ" in items[2].text
     assert items[0].until == "2026-12-11T09:55:00+07:00"
 
@@ -621,7 +621,7 @@ def test_run_price_watch_and_directive_once(tmp_path):
     run = lambda now: proactive.run(servers(), settings, now, proactive.Policy(), str,  # noqa: E731
                                     connect=connect, send=send)
     assert anyio.run(run, at(10, 30)) == 2                                       # canh giá + chỉ đạo: hai tin
-    assert "MUA VCB ĐẠT giá" in sent[0] and "Ms Phương chỉ đạo" in sent[1] and "mua FPT giá 45 giá trị 500M" in sent[1]
+    assert "MUA VCB ĐẠT giá" in sent[0] and "Ms Lan chỉ đạo" in sent[1] and "mua FPT giá 45 giá trị 500M" in sent[1]
     assert ("thp", "get_price_watch", {}) in calls
     assert ("comm-radar", "list_trade_directives", {"hours": 24}) in calls
     assert anyio.run(run, at(10, 35)) == 0                                       # không lặp
@@ -671,7 +671,7 @@ def test_daily_report_items():
 
 
 def contact(first_today=None, waiting=(), chat_type="group"):
-    return {"contacts": [{"name": "Ms Phương", "my_first_today": first_today, "my_messages_today": 0 if not first_today
+    return {"contacts": [{"name": "Ms Lan", "my_first_today": first_today, "my_messages_today": 0 if not first_today
                           else 1, "chats": [{"platform": "whatsapp", "chat": "NH-1", "chat_type": chat_type,
                                              "last_me": "2026-12-10 07:55",
                                              "waiting": [{"time": t, "text": x} for t, x in waiting]}]}]}
@@ -680,7 +680,7 @@ def contact(first_today=None, waiting=(), chat_type="group"):
 def test_morning_bulletin_items():
     now = at(8, 2)
     [it] = proactive.morning_bulletin_items(contact(), CAL, now)
-    assert it.key == "morning_bulletin:Ms Phương:2026-12-10" and "08:02 chưa thấy gửi bản tin sáng" in it.text
+    assert it.key == "morning_bulletin:Ms Lan:2026-12-10" and "08:02 chưa thấy gửi bản tin sáng" in it.text
     assert "whatsapp · NH-1" in it.text
     assert proactive.morning_bulletin_items(contact("2026-12-10 07:55"), CAL, now) == []
     assert proactive.morning_bulletin_items(contact(), CAL, at(8, 2, 31)) == []          # nghỉ lễ
@@ -691,9 +691,9 @@ def test_unanswered_items_after_10_minutes():
     data = contact("2026-12-10 07:55", [("2026-12-10 09:50", "VCB sao rồi e"), ("2026-12-10 09:55", "??")])
     assert proactive.unanswered_items(data, at(9, 59)) == []
     [it] = proactive.unanswered_items(data, at(10, 0))
-    assert "Ms Phương nhắn 10 phút chưa trả lời (whatsapp · nhóm NH-1, từ 09:50, 2 tin): «VCB sao rồi e» / «??»" \
+    assert "Ms Lan nhắn 10 phút chưa trả lời (whatsapp · nhóm NH-1, từ 09:50, 2 tin): «VCB sao rồi e» / «??»" \
         in it.text
-    assert it.key == "unanswered:Ms Phương:whatsapp:NH-1:2026-12-10 09:50"
+    assert it.key == "unanswered:Ms Lan:whatsapp:NH-1:2026-12-10 09:50"
     assert it.until == at(12, 50).isoformat()
     assert proactive.unanswered_items(contact(waiting=[]), at(10)) == []
 
@@ -729,7 +729,7 @@ def test_morning_run_calls_each_tool_once_and_sends_new_kinds(tmp_path):
     # THP_DAY dùng chung cho monthly_fees + morning_bulletin: gọi đúng một lần; get_contact_activity cũng vậy
     assert calls.count(("thp", "get_portfolio_assistant", {"days": 1})) == 1
     assert calls.count(("comm-radar", "get_contact_activity", {"hours": 12})) == 1
-    assert any("chưa thấy gửi bản tin sáng cho Ms Phương" in t for t in sent)
+    assert any("chưa thấy gửi bản tin sáng cho Ms Lan" in t for t in sent)
     assert any("nhắn 51 phút chưa trả lời" in t for t in sent)
     calls.clear()
     assert run_all(tmp_path, at(8, 36), calls, sent) == 0               # không lặp; hôm nay đã xét xong

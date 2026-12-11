@@ -15,8 +15,8 @@
     tailscale: { mode: "off" },
     controlUi: {
       enabled: true,
-      // Máy tên "sonic" trên Tailscale: gốc https://sonic… → gateway (tailscale serve); comm-radar ở cổng :8710.
-      allowedOrigins: ["https://sonic.tail2a402b.ts.net"],
+      // Địa chỉ Tailscale của máy (tailscale serve → gateway), đặt BRAIN_CONTROL_UI_ORIGIN trong .env; comm-radar ở cổng :8710.
+      allowedOrigins: ["${BRAIN_CONTROL_UI_ORIGIN}"],
       automaticallyFetchFavicons: false,
       allowExternalEmbedUrls: false,
       embedSandbox: "strict",
@@ -302,7 +302,7 @@
         requestTimeoutMs: 20000,
         toolFilter: { include: ["get_agenda"] },
       },
-      // THP (thp/thp_mcp, máy chủ sonic qua Tailscale): Trợ lý danh mục — việc cần xử lý, sự kiện, sở hữu ≥ 5%
+      // THP (thp/thp_mcp, máy chủ THP qua Tailscale): Trợ lý danh mục — việc cần xử lý, sự kiện, sở hữu ≥ 5%
       thp: {
         url: "${THP_MCP_URL}",
         transport: "streamable-http",
@@ -310,7 +310,7 @@
         requestTimeoutMs: 20000,
         toolFilter: { include: ["get_portfolio_assistant", "get_price_watch", "get_ownership", "get_thp_status"] },
       },
-      // THP ghi (thp_mcp_write → /api/svc/* của dashboard): ngày về, phí tháng, kế hoạch, chạy báo cáo THP & Ms Phương.
+      // THP ghi (thp_mcp_write → /api/svc/* của dashboard): ngày về, phí tháng, kế hoạch, chạy báo cáo THP & nhà đầu tư riêng.
       // Tool không khớp READ_MCP nên alias-guard hiện thẻ duyệt mỗi lần gọi.
       "thp-write": {
         url: "${THP_WRITE_MCP_URL}",
@@ -321,7 +321,7 @@
         toolFilter: {
         include: [
           "get_receive_pending", "set_receive_date", "record_monthly_fees", "run_daily_report", "get_job_status",
-          // kế hoạch chỉ đạo THP & Ms Phương (portfolio "thp" | "msup"), hộp thư file, báo cáo Ms Phương
+          // kế hoạch chỉ đạo THP & nhà đầu tư riêng (portfolio "thp" | "msup"), hộp thư file, báo cáo nhà đầu tư riêng
           "get_plan", "add_plan_order", "cancel_plan_order", "confirm_plan_order_done",
           "list_inbox_files", "run_msup_report", "run_msup_plan_image",
         ],

@@ -1,4 +1,4 @@
-# central-brain — lệnh thường dùng. Thứ tự lần đầu trên tinphan-pc:
+# central-brain — lệnh thường dùng. Thứ tự lần đầu trên máy chạy:
 #   make venv → deploy/install-openclaw.sh → cp .env.example .env (điền, chmod 600) → make init → make check
 #   → sudo deploy/install-units.sh --start → make hardening → make egress-test
 .PHONY: venv test lint init check tokens hardening dry-digest dry-proactive guard backup egress-test

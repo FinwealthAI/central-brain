@@ -1,6 +1,6 @@
 # central-brain — khoá chặt OpenClaw
 
-Tài liệu cho chủ (vận hành trên tinphan-pc). Mục tiêu: một trợ lý riêng chỉ MỘT người dùng được, không gửi dữ liệu
+Tài liệu cho chủ (vận hành trên máy của chủ). Mục tiêu: một trợ lý riêng chỉ MỘT người dùng được, không gửi dữ liệu
 đi đâu ngoài các điểm đã liệt kê (Gemini API chỉ nhận dữ liệu ĐÃ THAY BÍ DANH — mục 1b), và không bị dữ liệu bên ngoài
 điều khiển. Nguyên tắc từ 12/2026: **chặn đường ra, không chặn ghi** — agent được ghi vào hệ thống của chính chủ (bộ
 nhớ tự do; hành động qua thẻ duyệt), nhưng không có đường gửi dữ liệu cho người khác.
@@ -32,7 +32,7 @@ Dữ liệu tới Gemini đã qua HAI lớp:
    Bảng thiếu/lỗi → hook ném lỗi → OpenClaw KHÔNG gửi. Trả lời chủ (App): hook `message_sending` đổi bí danh → tên.
    Cùng hook che **tên tài khoản Linux và tên máy** (OpenClaw tự chèn đường dẫn `/home/<tài khoản>/…`, `host=…` vào
    system prompt) thành `owner`/`host`; hook `before_tool_call` đổi `/home/owner` về đường dẫn thật khi model gọi
-   read/write. Tên đầy đủ của chủ (vd "Tín Phan") phải có trong bảng — chỉ "Tín" thì "Phan" vẫn lọt.
+   read/write. Tên đầy đủ của chủ (vd "Nam Trần") phải có trong bảng — chỉ "Nam" thì "Trần" vẫn lọt.
    Bản tin (briefing) làm tương tự trước khi gửi.
 
 Một agent (`main`), một model chính (`gemini-4-hydrogen`, suy luận `low`), dự phòng LM Studio. Đã bỏ (12/2026): chia

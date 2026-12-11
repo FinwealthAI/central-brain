@@ -20,7 +20,7 @@ Mở đầu bằng tiêu đề **BẢN TIN SÁNG · <Thứ, DD/MM/YYYY>** và 1�
 🔴 **CẦN XỬ LÝ NGAY / HÔM NAY**
 Gộp tất cả mục quá hạn và diễn ra hôm nay từ mọi nguồn:
 - `[Sức khỏe]`: lịch tiêm chủng (`vaccines` trạng thái `overdue`/`today`), lịch tái khám, liều thuốc quá giờ (ghi rõ thành viên, tên mũi/nội dung, ngày).
-- `[Danh mục]`: toàn bộ lệnh chạm hoặc sát giá cần thực hiện trong `price_watch.near_orders` (ghi rõ danh mục THP/Ms Phương, mã, chiều Mua/Bán, giá hiện tại vs giá kế hoạch, khối lượng/tài khoản), mã chốt quyền GDKHQ hôm nay trong `price_watch.plan_dividends_urgent` (`days=0`, ghi rõ tỷ lệ/chi tiết), và mọi mục trong `actions`.
+- `[Danh mục]`: toàn bộ lệnh chạm hoặc sát giá cần thực hiện trong `price_watch.near_orders` (ghi rõ tên danh mục như trong dữ liệu, mã, chiều Mua/Bán, giá hiện tại vs giá kế hoạch, khối lượng/tài khoản), mã chốt quyền GDKHQ hôm nay trong `price_watch.plan_dividends_urgent` (`days=0`, ghi rõ tỷ lệ/chi tiết), và mọi mục trong `actions`.
 - `[Tài chính]`: thẻ tín dụng hoặc khoản chi quá hạn / đến hạn hôm nay (ghi số tiền, hạn).
 - `[Công việc]` / `[Lịch]`: việc quá hạn hoặc hôm nay từ Zalo/Gmail/Telegram/WhatsApp/Reminders và lịch hẹn hôm nay.
 Mỗi ý 1 dòng theo dạng: `[Nhãn] Nội dung — Hạn/Chi tiết`.

@@ -1,6 +1,6 @@
 # central-brain
 
-Trợ lý riêng trên tinphan-pc: **OpenClaw** (bản build từ mã nguồn) — **một agent duy nhất** nói chuyện với chủ qua
+Trợ lý riêng chạy trên máy của bạn: **OpenClaw** (bản build từ mã nguồn) — **một agent duy nhất** nói chuyện với chủ qua
 **App OpenClaw** (iPhone, qua Tailscale), suy nghĩ bằng **Gemini API** (`gemini-4-hydrogen`, khoá project trả phí; nén
 hội thoại `gemini-3.8-flash`) với **LM Studio cục bộ** làm dự phòng và cho việc phụ (đặt tên phiên, tóm tắt tiến độ).
 
@@ -21,8 +21,8 @@ Không có `BRAIN_GEMINI_KEY` thì chạy hoàn toàn bằng LM Studio.
 | finwealth | https://finwealth.vn/api/mcp/ | bản tin, thị trường, danh mục |
 | private-finance | Tailscale :8090/mcp | ví cá nhân: sắp đến hạn, thẻ, ngân sách, nợ, mục tiêu |
 | health | Tailscale :8765/mcp | hồ sơ sức khoẻ gia đình (ẩn danh) |
-| thp | Tailscale :8770/mcp (máy chủ sonic) | Trợ lý danh mục: việc cần xử lý với khách, sự kiện, sở hữu ≥ 5% |
-| thp-write | Tailscale :8771/mcp (máy chủ sonic) | GHI vào THP qua dashboard: ngày CP về, phí lưu ký / lãi margin, chạy báo cáo — thẻ duyệt mỗi lần |
+| thp | Tailscale :8770/mcp (máy chủ chạy THP) | Trợ lý danh mục: việc cần xử lý với khách, sự kiện, sở hữu ≥ 5% |
+| thp-write | Tailscale :8771/mcp (máy chủ chạy THP) | GHI vào THP qua dashboard: ngày CP về, phí lưu ký / lãi margin, chạy báo cáo — thẻ duyệt mỗi lần |
 
 Quy ước MCP nội bộ: mỗi server có **token đầy đủ** (cho chủ dùng qua Claude/Cursor) và **token chỉ đọc** (cho
 central-brain). Giai đoạn 1 (12/2026): central-brain vẫn dùng token chỉ đọc; agent thấy tool nào là do
@@ -31,7 +31,7 @@ central-brain). Giai đoạn 1 (12/2026): central-brain vẫn dùng token chỉ 
 tool khai báo tường minh trong `write_tools` của server đó ở `briefing/sources.toml` (hiện chỉ `thp-write`);
 `hardening_check` đòi mọi tool ghi trong `toolFilter.include` đều đã khai báo ở đó.
 
-Bật MCP ghi THP: trên sonic đặt `THP_MCP_WRITE_TOKEN`, `DASHBOARD_SERVICE_TOKEN` (khác nhau, `openssl rand -hex 32`),
+Bật MCP ghi THP: trên máy chủ THP đặt `THP_MCP_WRITE_TOKEN`, `DASHBOARD_SERVICE_TOKEN` (khác nhau, `openssl rand -hex 32`),
 `THP_MCP_DASHBOARD_URL`, `THP_MCP_WRITE_BIND` vào `.env` của THP → `./scripts/dashboard.sh restart` →
 `docker compose --profile mcp up -d --build thp_mcp_write`. Ở đây: thêm `THP_WRITE_MCP_URL` / `THP_WRITE_MCP_TOKEN` vào
 `.env` TRƯỚC, rồi mới thêm vào `config/openclaw.json` (Gateway tự nạp lại file; thiếu biến thì lần khởi động sau lỗi):
@@ -47,7 +47,7 @@ Bật MCP ghi THP: trên sonic đặt `THP_MCP_WRITE_TOKEN`, `DASHBOARD_SERVICE_
                                 "confirm_plan_order_done", "list_inbox_files", "run_msup_report", "run_msup_plan_image"] },
       },
 ```
-Kế hoạch chỉ đạo (THP và Ms Phương, tham số `portfolio`) sửa từng lệnh: thêm / bỏ / đã đạt. File giao dịch, khớp lệnh
+Kế hoạch chỉ đạo (THP và nhà đầu tư riêng, tham số `portfolio`) sửa từng lệnh: thêm / bỏ / đã đạt. File giao dịch, khớp lệnh
 gửi kèm ngay trong chat App: lượt có file (khối `<file>` OpenClaw rút từ file) chạy bằng LLM nội bộ, không dự phòng cloud
 (alias-guard `before_model_resolve`, `attachments.mjs`); mọi yêu cầu gửi model cloud bị ẩn nội dung khối `<file>` (kể cả
 trong lịch sử) và che chuỗi dạng số TK. `thp_mcp_write` đọc bản Gateway lưu (`data/workspace{,/main}/media/inbound`,
@@ -80,14 +80,14 @@ tiêu đề, thông báo iPhone = tiêu đề + các từ đầu của tin. Thê
   ghi qua MCP ghi THP (`thp-write__set_receive_date`, thẻ duyệt). Hỏi THP tối đa mỗi giờ.
 - Canh giá THP (ngày thường 09:00–15:00, đọc `thp.get_price_watch` mỗi lượt): sau lượt canh giá tự động (5 phút sau mỗi
   lần Finwealth chụp giá: 09:35 … 14:35, chỉ khi kế hoạch còn lệnh đang bật) hoặc sau chạy báo cáo / kế hoạch, lệnh MUA
-  của kế hoạch THP / Ms Phương đã ĐẠT hoặc sắp chạm giá chỉ đạo (≤ 2%) → báo; mỗi lệnh một lần mỗi ngày, sắp chạm → đạt
+  của kế hoạch THP / nhà đầu tư riêng đã ĐẠT hoặc sắp chạm giá chỉ đạo (≤ 2%) → báo; mỗi lệnh một lần mỗi ngày, sắp chạm → đạt
   thì báo lại; bỏ lượt bấm tay trên dashboard. Lượt chạy sau 15:00 (vd mốc 15:20 của THP) không nhắc — chủ chọn vậy.
-- Ms Phương: chỉ đạo MUA (comm-radar `list_trade_directives`: LLM trên máy đọc tin của người gửi khai báo trong
+- Nhà đầu tư riêng (tên đặt ở `TRADE_DIRECTIVE_INVESTOR` trong .env, giống comm-radar): chỉ đạo MUA (comm-radar `list_trade_directives`: LLM trên máy đọc tin của người gửi khai báo trong
   `radar.yaml` `msup_directive_senders`, kiểm mã + giá có trong tin) → hỏi chủ kèm câu lệnh soạn sẵn ("Thêm vào kế hoạch
-  Ms Phương: mua X giá Y giá trị Z, rồi chạy lại kế hoạch Ms Phương"). Không tự mở lượt agent (nội dung do người khác
+  <tên>: mua X giá Y giá trị Z, rồi chạy lại kế hoạch <tên>"). Không tự mở lượt agent (nội dung do người khác
   viết): chủ nhắn thì agent gọi `add_plan_order` / `run_msup_plan_image` (thẻ duyệt từng bước); tool chạy kế hoạch chờ
   xong rồi trả các dòng "MUA ĐẠT / MUA sắp chạm" để agent báo luôn. **08:00 ngày giao dịch chưa gửi bản tin sáng** (hôm
-  nay chưa có tin nào của chủ trong các chat có Ms Phương) và **Ms Phương nhắn quá 10 phút chưa trả lời** trong cùng chat
+  nay chưa có tin nào của chủ trong các chat có nhà đầu tư đó) và **nhà đầu tư nhắn quá 10 phút chưa trả lời** trong cùng chat
   (kể cả nhóm; comm-radar `get_contact_activity`, chỉ đếm giờ, người theo dõi khai báo `watched_contacts` trong
   `radar.yaml`, mặc định = người gửi chỉ đạo). Bộ nhắc chạy mỗi 5 phút nên tin chờ được báo sau 10–15 phút.
 **Tin tối 21:00**, chỉ gửi khi có mục: việc tồn hôm nay (comm-radar hạn tới hết hôm nay, lời nhắc iPhone tới hạn), sinh
@@ -124,7 +124,20 @@ data/         (gitignore) state/ (OpenClaw), workspace/ (agent), workspace.git/ 
 vendor/       (gitignore) mã nguồn OpenClaw đã build
 ```
 
-## Cài lần đầu (tinphan-pc)
+## Phần riêng của từng người: sửa ở đâu
+
+Code và `config/openclaw.json` không chứa tên, máy, IP hay khoá của ai. Người dùng mới chỉ sửa các chỗ không commit:
+
+| Chỗ | Chép từ | Chứa gì |
+|---|---|---|
+| `.env` | `.env.example` | Token gateway/bot/MCP, khoá Gemini, URL các MCP qua Tailscale, `BRAIN_CONTROL_UI_ORIGIN` (địa chỉ ts.net của máy), `OWNER_TELEGRAM_ID`, nhà đầu tư riêng (`TRADE_DIRECTIVE_*`), sao lưu |
+| `persona/*.md` | `templates/persona/` (`make init` tự chép) | Bạn là ai, giọng trợ lý (`USER.md`, `SOUL.md`…) |
+| `../comm-radar/config/aliases.yaml` | `comm-radar/config/aliases.example.yaml` | Bảng bí danh tên thật (dùng chung với comm-radar), đổi chỗ bằng `BRAIN_ALIASES_FILE` |
+
+Nguồn MCP nào không có (vd THP là hệ riêng của người dùng gốc) thì giữ URL giữ chỗ `http://127.0.0.1:9/mcp`, để trống
+token: bản tin ghi "chưa cấu hình", các nhắc của nguồn đó im lặng (tắt hẳn: `PROACTIVE_DISABLE=thp`).
+
+## Cài lần đầu
 
 Cần: Node **24.22.1+** hoặc **26.12.1+** (có corepack), Python 3.12, git, LM Studio đã tải qwen/qwen4-35b-a3b,
 comm-radar đang chạy (có `config/aliases.yaml`), `age` (sao lưu); tuỳ chọn: khoá Gemini API của project đã bật thanh

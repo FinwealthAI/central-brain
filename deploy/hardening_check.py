@@ -106,6 +106,10 @@ def mode(path: Path) -> int | None:
 
 
 # ------------------------------------------------------------------------------------------------ môi trường
+TS_ORIGIN = re.compile(r"https://[a-z0-9.-]+\.ts\.net")
+CONTROL_UI_ORIGIN_VAR = "${BRAIN_CONTROL_UI_ORIGIN}"
+
+
 def load_env(rep: Report) -> dict[str, str]:
     env_file = ROOT / ".env"
     env: dict[str, str] = {}
@@ -129,6 +133,9 @@ def load_env(rep: Report) -> dict[str, str]:
     if gemini:
         rep.check(bool(GEMINI_KEY.fullmatch(gemini)), "BRAIN_GEMINI_KEY đúng dạng khoá Gemini API",
                   "BRAIN_GEMINI_KEY không giống khoá Gemini API (AIza… 39 ký tự, hoặc dạng mới AQ.…)")
+    origin = env.get("BRAIN_CONTROL_UI_ORIGIN", "")
+    rep.check(bool(TS_ORIGIN.fullmatch(origin)), "BRAIN_CONTROL_UI_ORIGIN là địa chỉ Tailscale (https://…ts.net)",
+              "BRAIN_CONTROL_UI_ORIGIN thiếu hoặc không phải https://<máy>.<tailnet>.ts.net")
     token = env.get("OPENCLAW_GATEWAY_TOKEN", "")
     rep.check(len(token) >= 32, "OPENCLAW_GATEWAY_TOKEN đủ dài",
               "OPENCLAW_GATEWAY_TOKEN thiếu hoặc < 32 ký tự (openssl rand -hex 32)")
@@ -204,8 +211,9 @@ CONFIG_RULES: list[tuple[str, Callable[[Any], bool], str]] = [
     ("gateway.controlUi.dangerouslyDisableDeviceAuth", eq(False), "Control UI bắt buộc xác thực thiết bị"),
     ("gateway.controlUi.dangerouslyAllowHostHeaderOriginFallback", eq(False), "Control UI không fallback origin theo Host"),
     ("gateway.controlUi.allowedOrigins",
-     lambda v: isinstance(v, list) and bool(v) and all(isinstance(o, str) and re.fullmatch(r"https://[a-z0-9.-]+\.ts\.net", o) for o in v),
-     "Control UI chỉ cho phép origin Tailscale (*.ts.net)"),
+     lambda v: isinstance(v, list) and bool(v) and all(isinstance(o, str) and (o == CONTROL_UI_ORIGIN_VAR or TS_ORIGIN.fullmatch(o))
+                                                       for o in v),
+     "Control UI chỉ cho phép origin Tailscale (*.ts.net, hoặc ${BRAIN_CONTROL_UI_ORIGIN} trong .env)"),
     ("gateway.http.endpoints.chatCompletions.enabled", eq(False), "tắt API /v1/chat/completions"),
     ("gateway.http.endpoints.responses.enabled", eq(False), "tắt API /v1/responses"),
     ("gateway.nodes.pairing.autoApproveLocal", eq(False), "không tự duyệt node"),

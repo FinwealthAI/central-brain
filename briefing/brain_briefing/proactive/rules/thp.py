@@ -324,7 +324,7 @@ RULES = [
          lambda ctx: [RECEIVE_EVENTS], _receive, ("comm-radar.list_broker_events", "thp.get_portfolio_assistant"),
          title="📦 THP: CP phân bổ về TK"),
     Rule("price_watch", "thp", "T2–T6 09:00–15:00, mỗi lượt",
-         "lệnh MUA kế hoạch THP / Ms Phương đạt hoặc sắp chạm giá chỉ đạo (lượt canh giá tự động) — gấp",
+         "lệnh MUA kế hoạch THP / nhà đầu tư riêng đạt hoặc sắp chạm giá chỉ đạo (lượt canh giá tự động) — gấp",
          _price_watch_needs, _price_watch, ("thp.get_price_watch",), title="📈 Canh giá: lệnh MUA"),
     Rule("monthly_fees", "thp", "ngày GD đầu tiên của tháng, từ 08:30 (một lần)",
          "tháng trước chưa nhập đủ lãi margin / phí lưu ký THP — gấp",

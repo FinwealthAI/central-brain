@@ -7,7 +7,7 @@ Bố cục (quy hoạch cho nhiều dự án con):
   rules/      một module cho mỗi dự án con, mỗi module một danh sách RULES:
                 personal.py  việc & lịch cá nhân (comm-radar, phone)
                 thp.py       THP (thp_mcp)
-                msup.py      Ms Phương (comm-radar + lịch giao dịch THP)
+                msup.py      nhà đầu tư riêng, TRADE_DIRECTIVE_INVESTOR (comm-radar + lịch giao dịch THP)
 Xem danh mục đang chạy: `brain-briefing proactive --list`. Tắt bớt: PROACTIVE_DISABLE="unanswered,thp" (theo loại nhắc
 hoặc theo nguồn).
 

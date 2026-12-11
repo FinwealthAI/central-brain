@@ -1,8 +1,14 @@
-"""Ms Phương (nhà đầu tư riêng, kế hoạch "msup" trong THP): chỉ đạo mua, bản tin sáng, nhịp trả lời tin.
-Dữ liệu từ comm-radar (LLM / đếm giờ trên máy); lịch nghỉ giao dịch từ THP."""
+"""Nhà đầu tư riêng (một kế hoạch trong THP): chỉ đạo mua, bản tin sáng, nhịp trả lời tin.
+Dữ liệu từ comm-radar (LLM / đếm giờ trên máy); lịch nghỉ giao dịch từ THP.
+
+Tên và mã kế hoạch là cấu hình riêng (.env), không viết trong code — đặt GIỐNG bên comm-radar:
+    TRADE_DIRECTIVE_INVESTOR   tên người liên hệ trong comm-radar (get_contact_activity), hiện trong tin nhắc
+    TRADE_DIRECTIVE_PORTFOLIO  mã kế hoạch của chỉ đạo (mặc định "msup")
+Không dùng tính năng này thì bỏ trống: comm-radar không trả chỉ đạo / người liên hệ nào, các nhắc dưới đây im lặng."""
 
 from __future__ import annotations
 
+import os
 from datetime import datetime, time, timedelta
 
 from ... import sources
@@ -11,7 +17,8 @@ from ..engine import Ctx, Rule
 from .thp import THP_DAY
 
 BIG = 50_000
-CONTACT = "Ms Phương"            # tên người liên hệ trong comm-radar (get_contact_activity)
+CONTACT = os.environ.get("TRADE_DIRECTIVE_INVESTOR", "").strip() or "nhà đầu tư"  # tên người liên hệ trong comm-radar
+PORTFOLIO = os.environ.get("TRADE_DIRECTIVE_PORTFOLIO", "").strip() or "msup"       # mã kế hoạch của chỉ đạo
 DIRECTIVE_HOURS = 24
 MORNING_WINDOW = (time(8, 0), time(11, 0))
 UNANSWERED_AFTER = timedelta(minutes=10)
@@ -25,30 +32,30 @@ CONTACTS = sources.Step("contacts", "comm-radar", "get_contact_activity", {"hour
 # ------------------------------------------------------------------ điều kiện (thuần, có test)
 
 def directive_items(directives: list[dict], now: datetime) -> list[Item]:
-    """Chỉ đạo MUA của Ms Phương (comm-radar) → hỏi chủ thêm vào kế hoạch Ms Phương + chạy lại kế hoạch. Mỗi chỉ đạo
+    """Chỉ đạo MUA của nhà đầu tư (comm-radar) → hỏi chủ thêm vào kế hoạch của họ + chạy lại kế hoạch. Mỗi chỉ đạo
     một lần. Không tự ghi: chủ gõ câu lệnh, agent gọi MCP ghi THP, mỗi bước ghi có thẻ duyệt."""
     out = []
     for d in directives:
         sym = str(d.get("symbol") or "").upper()
         price = d.get("price")
-        if not sym or not price or d.get("id") is None or d.get("portfolio", "msup") != "msup":
+        if not sym or not price or d.get("id") is None or d.get("portfolio", PORTFOLIO) != PORTFOLIO:
             continue
         sent = _dt(str(d.get("time") or "").replace(" ", "T"), now.tzinfo)
         amount = d.get("plan_amount") or d.get("amount")
         if d.get("action") == "change_price":
             what = f"đổi giá MUA {sym}" + (f" {d.get('old_price')} →" if d.get("old_price") else " thành") + f" {price}"
-            ask = (f"Kế hoạch Ms Phương: đổi giá mua {sym}" + (f" từ {d.get('old_price')}" if d.get("old_price") else "")
-                   + f" thành {price}, rồi chạy lại kế hoạch Ms Phương")
+            ask = (f"Kế hoạch {CONTACT}: đổi giá mua {sym}" + (f" từ {d.get('old_price')}" if d.get("old_price") else "")
+                   + f" thành {price}, rồi chạy lại kế hoạch {CONTACT}")
         else:
             what = f"MUA {sym} giá ≤ {price}" + (f" · {amount}" if amount else " · giá trị chưa rõ")
-            ask = (f"Thêm vào kế hoạch Ms Phương: mua {sym} giá {price}" + (f" giá trị {amount}" if amount else "")
-                   + ", rồi chạy lại kế hoạch Ms Phương")
+            ask = (f"Thêm vào kế hoạch {CONTACT}: mua {sym} giá {price}" + (f" giá trị {amount}" if amount else "")
+                   + f", rồi chạy lại kế hoạch {CONTACT}")
         quote = " ".join(str(d.get("quote") or "").split())[:200]
         where = ", ".join(str(x) for x in (d.get("time"), d.get("chat")) if x)
         out.append(Item(
             key=f"directive:{d.get('id')}", kind="directive", urgent=True,
             until=((sent or now) + timedelta(days=1)).isoformat(),
-            text=f"📝 Ms Phương chỉ đạo ({where}): «{quote}» → {what}.\nĐồng ý thì nhắn: \"{ask}\" "
+            text=f"📝 {CONTACT} chỉ đạo ({where}): «{quote}» → {what}.\nĐồng ý thì nhắn: \"{ask}\" "
                  "(thẻ duyệt từng bước; chạy xong báo luôn lệnh mua nào đã thỏa giá)."))
     return out
 
@@ -61,7 +68,7 @@ def _contact(result: dict, name: str) -> dict | None:
 
 
 def morning_bulletin_items(result: dict, thp: dict | None, now: datetime, name: str = CONTACT) -> list[Item]:
-    """08:00 ngày giao dịch: hôm nay chủ chưa gửi tin nào vào các chat có Ms Phương (bản tin sáng gửi ~07:55)."""
+    """08:00 ngày giao dịch: hôm nay chủ chưa gửi tin nào vào các chat có nhà đầu tư (bản tin sáng gửi ~07:55)."""
     contact = _contact(result, name)
     if contact is None or not contact.get("chats") or not trading_day(now.date(), thp):
         return []
@@ -131,16 +138,16 @@ async def _unanswered(ctx: Ctx) -> list[Item] | None:
 
 RULES = [
     Rule("directive", "comm-radar", "mỗi lượt",
-         "Ms Phương chỉ đạo MUA / đổi giá mua → hỏi thêm vào kế hoạch Ms Phương và chạy lại (thẻ duyệt) — gấp",
-         lambda ctx: [DIRECTIVES], _directive, ("comm-radar.list_trade_directives",), title="📝 Ms Phương: chỉ đạo"),
+         f"{CONTACT} chỉ đạo MUA / đổi giá mua → hỏi thêm vào kế hoạch {CONTACT} và chạy lại (thẻ duyệt) — gấp",
+         lambda ctx: [DIRECTIVES], _directive, ("comm-radar.list_trade_directives",), title=f"📝 {CONTACT}: chỉ đạo"),
     Rule("morning_bulletin", "comm-radar", "ngày GD, 08:00 (một lần)",
-         "chưa gửi bản tin sáng cho Ms Phương (hôm nay chưa có tin nào của chủ trong chat có Ms Phương) — gấp",
+         f"chưa gửi bản tin sáng cho {CONTACT} (hôm nay chưa có tin nào của chủ trong chat có {CONTACT}) — gấp",
          _morning_needs, _morning, ("comm-radar.get_contact_activity", "thp.get_portfolio_assistant"),
-         title="📰 Ms Phương: bản tin sáng"),
+         title=f"📰 {CONTACT}: bản tin sáng"),
     Rule("unanswered", "comm-radar", "mỗi lượt",
-         "người liên hệ theo dõi (Ms Phương) nhắn quá 10 phút chưa trả lời trong cùng chat — gấp",
+         f"người liên hệ theo dõi ({CONTACT}) nhắn quá 10 phút chưa trả lời trong cùng chat — gấp",
          lambda ctx: [CONTACTS], _unanswered, ("comm-radar.get_contact_activity",),
-         title="💬 Ms Phương: chưa trả lời"),
+         title=f"💬 {CONTACT}: chưa trả lời"),
 ]
 
 __all__ = ["RULES"]
