@@ -66,7 +66,9 @@ chặn. **Báo cáo cuối ngày 21:00** (`brain-briefing digest`): bộ nhớ /
 loại nhắc xếp theo dự án con (`briefing/brain_briefing/proactive/rules/`: `personal.py` comm-radar + phone, `thp.py`,
 `msup.py`); xem bảng đang chạy: `briefing/.venv/bin/python -m brain_briefing proactive --list`. Tắt bớt:
 `PROACTIVE_DISABLE=unanswered,thp` (theo loại hoặc theo nguồn). Bước đọc trùng giữa các loại chỉ gọi MCP một lần; một
-loại lỗi không làm hỏng loại khác. Thêm loại / dự án con mới: hướng dẫn ở đầu `proactive/__init__.py`.
+loại lỗi không làm hỏng loại khác. Mỗi loại nhắc có tiêu đề riêng (cột "tiêu đề" của `--list`): tin gấp tách theo
+tiêu đề, thông báo iPhone = tiêu đề + các từ đầu của tin. Thêm loại / dự án con mới (kèm tiêu đề mới): hướng dẫn ở đầu
+`proactive/__init__.py`.
 - Việc & lịch: việc comm-radar có hạn trong 5 giờ tới; hai lịch trùng giờ (nhắc đừng nhận thêm lịch vào khung đó).
 - THP: 12:00 ngày thường tiền cổ tức về hôm nay mà chưa thấy nhắn soạn chứng từ rút trong Zalo Linh / Viber "THP Team
   Cu li" (`PROACTIVE_CASH_CHATS`, chat phải bật "Ra MCP" trong comm-radar); 15:00 tiền/CP cổ tức THP về hôm nay hoặc đã
@@ -98,9 +100,13 @@ Mỗi điều kiện báo một lần (`data/notify/proactive.json`). Xem thử:
 liệu lên lúc đang mở khoá ([hướng dẫn](docs/phim-tat-iphone.md)), cộng Google Calendar qua iCal bí mật. Agent chỉ đọc
 lịch + lời nhắc (`phone__get_agenda`); số sức khoẻ không qua LLM — code tự gửi vào App.
 
-**Thông báo iPhone**: có tin mới trong chat (bản tin sáng, báo cáo cuối ngày, sức khoẻ, cảnh báo) → iPhone hiện thông
-báo chung chung "Có tin mới — mở OpenClaw để xem", không kèm nội dung. Đi qua trạm chuyển tiếp cục bộ để Gateway vẫn
-bị khoá mạng ([HARDENING.md mục 4b](HARDENING.md)).
+**Thông báo iPhone**: mọi tin code gửi vào chat đều có TIÊU ĐỀ riêng theo loại tin; iPhone hiện tiêu đề đó, bên dưới là
+các từ đầu của tin (≤ 110 ký tự, bỏ markdown, che dãy số ≥ 6 chữ số như số tài khoản). Đoạn đầu này rời máy (relay
+OpenClaw → Apple); cả tin chỉ nằm trong App. Tiêu đề: nhắc chủ động = `Rule.title` (`brain-briefing proactive --list`);
+tin khác = hằng số trong `gateway.py` (📒 Báo cáo cuối ngày, 🛡 Cảnh báo guard, ⚠️ Cảnh báo hệ thống, ❤️ Sức khoẻ,
+📡 Việc mới từ comm-radar); tác vụ định kỳ OpenClaw (bản tin sáng…) = tên tác vụ, dòng dưới cố định (code không đọc
+nội dung tin của agent). `gateway.send` bắt buộc `title`: thêm loại tin mới = đặt tiêu đề mới. Đi qua trạm chuyển tiếp
+cục bộ để Gateway vẫn bị khoá mạng ([HARDENING.md mục 4b](HARDENING.md)).
 
 An ninh: đọc [HARDENING.md](HARDENING.md) — mô hình đe doạ, guard chống đầu độc bộ nhớ, giới hạn mạng, thử nghiệm.
 

@@ -2,6 +2,8 @@
 
 Không biết gì về dự án con: mọi điều kiện nằm trong `rules/`. Phần này chỉ quyết định GỬI thế nào: mỗi khoá báo một lần,
 giờ yên lặng giữ tin gấp, trần tin gấp mỗi ngày, tin không gấp gộp lúc 21:00, tin hết hạn (`until`) thì bỏ.
+Mỗi tin có TIÊU ĐỀ của loại nhắc (`Rule.title`): tin gấp cùng tiêu đề gộp một tin, khác tiêu đề thì tách tin; tin tối
+21:00 là một tin tiêu đề BATCH_TITLE, bên trong chia mục theo tiêu đề.
 """
 
 from __future__ import annotations
@@ -20,7 +22,7 @@ BATCH_HOUR = 21
 KEEP_SENT_DAYS = 21
 MAX_QUEUE = 60
 LABEL = "Nhắc chủ động"
-URGENT_TITLE = "🔔 Nhắc chủ động"
+URGENT_TITLE = "🔔 Nhắc chủ động"  # tiêu đề dự phòng: mục cũ trong hàng chờ (trước khi có Item.title)
 BATCH_TITLE = "🌙 Tin tối"
 OWNER = "TÔI"  # comm-radar ghi người gửi là chủ nhân bằng chữ này (pseudonym.ME)
 # tên trường cũ của State (trước khi có `marks`) → loại nhắc
@@ -44,6 +46,7 @@ class Item:
     text: str
     urgent: bool
     until: str | None = None  # ISO: quá mốc này thì tin không còn ý nghĩa (bỏ khỏi hàng chờ)
+    title: str = ""  # tiêu đề tin (trống = tiêu đề của loại nhắc, engine điền)
 
 
 @dataclass
@@ -195,12 +198,12 @@ def route(state: State, items: list[Item], now: datetime, policy: Policy) -> lis
     if not quiet and state.held:
         urgent_now = state.held + urgent_now
         state.held = []
-    if urgent_now:
+    for title, group in by_title(urgent_now):  # mỗi tiêu đề một tin; trần tính theo tin
         if state.count < policy.daily_max:
             state.count += 1
-            outgoing.append((URGENT_TITLE, urgent_now))
+            outgoing.append((title, group))
         else:
-            state.batch.extend(urgent_now)
+            state.batch.extend(group)
     if not quiet and now.hour >= BATCH_HOUR and state.batch:
         outgoing.append((BATCH_TITLE, state.batch))
         state.batch, state.batch_day = [], today
@@ -209,14 +212,22 @@ def route(state: State, items: list[Item], now: datetime, policy: Policy) -> lis
     return outgoing
 
 
+def title_of(raw: dict) -> str:
+    return raw.get("title") or URGENT_TITLE
+
+
+def by_title(items: list[dict]) -> list[tuple[str, list[dict]]]:
+    groups: dict[str, list[dict]] = {}
+    for raw in items:
+        groups.setdefault(title_of(raw), []).append(raw)
+    return list(groups.items())
+
+
 def render(title: str, items: list[dict]) -> str:
+    """Thân tin (tiêu đề do gateway đặt). Tin tối: mỗi tiêu đề một mục, việc tồn trước."""
     if title != BATCH_TITLE:
-        return title + "\n" + "\n".join(r["text"] for r in items)
-    left = [r["text"] for r in items if r.get("kind") == "leftover"]
-    other = [r["text"] for r in items if r.get("kind") != "leftover"]
-    parts = [title]
-    if left:
-        parts.append("Việc tồn hôm nay:\n" + "\n".join(left))
-    if other:
-        parts.append(("Khác:\n" if left else "") + "\n".join(other))
-    return "\n".join(parts)
+        return "\n".join(r["text"] for r in items)
+    groups = sorted(by_title(items), key=lambda g: not any(r.get("kind") == "leftover" for r in g[1]))
+    if len(groups) == 1:
+        return "\n".join(r["text"] for r in groups[0][1])
+    return "\n\n".join(f"**{t}**\n" + "\n".join(r["text"] for r in group) for t, group in groups)

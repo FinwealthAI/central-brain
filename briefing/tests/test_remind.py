@@ -52,8 +52,8 @@ class FakeGateway:
 def _run(queue, gw, now=NOW):
     alerts, reports = [], []
 
-    async def alert():
-        alerts.append(1)
+    async def alert(text):
+        alerts.append(text)
 
     async def report(text):
         reports.append(text)
@@ -95,6 +95,7 @@ def test_unreachable_iphone_defers_and_alerts_once(tmp_path):
     gw = FakeGateway(fail="Gateway từ chối node.invoke: node not connected")
     made, alerts, reports = _run(queue, gw)
     assert made == 0 and len(alerts) == 1 and not reports
+    assert alerts[0] == "2 việc: Gửi báo giá cho anh Hùng. " + remind.ALERT_BODY  # tên việc đang chờ
     row = queue.get("comm-radar-2")
     assert row["state"] == "pending" and row["attempts"] == 1
     assert not queue.due(NOW + timedelta(seconds=30))  # chờ lùi, không dồn dập

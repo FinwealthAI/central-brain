@@ -45,9 +45,9 @@ def _to_names(settings: Settings, text: str) -> str:
         return text
 
 
-def _push(settings: Settings, text: str, label: str) -> None:
+def _push(settings: Settings, text: str, title: str) -> None:
     anyio.run(lambda: gateway.send(settings.gateway_url, settings.gateway_token, text,
-                                   session_key=settings.briefing_session_key, label=label))
+                                   session_key=settings.briefing_session_key, title=title))
 
 
 def _digest(settings: Settings, *, dry_run: bool) -> int:
@@ -56,7 +56,7 @@ def _digest(settings: Settings, *, dry_run: bool) -> int:
         if dry_run:
             print(text)
         else:
-            _push(settings, text, "Báo cáo cuối ngày")
+            _push(settings, text, gateway.DIGEST_TITLE)
     try:
         # xem thử (dry_run): chỉ đọc — không chạy guard, không dời mốc báo cáo
         text = guard.run_digest(settings, send, datetime.now(ZoneInfo(settings.timezone)), settings.taint_log,
@@ -137,7 +137,7 @@ def _guard(settings: Settings) -> int:
         guard.deliver_alert(
             settings,
             alert,
-            lambda text: _push(settings, text, "Cảnh báo guard"),
+            lambda text: _push(settings, text, gateway.GUARD_TITLE),
         )
     except gateway.GatewayError as exc:
         log(f"không đẩy được cảnh báo guard vào App OpenClaw (đã lưu, lần sau gửi bù): {exc}")
@@ -155,7 +155,7 @@ async def _notify(settings: Settings, text: str) -> int:
             settings.gateway_token,
             text,
             session_key=settings.briefing_session_key,
-            label="Cảnh báo hệ thống",
+            title=gateway.SYSTEM_TITLE,
         )
     except gateway.GatewayError as exc:
         log(f"không đẩy được cảnh báo vào App OpenClaw: {exc}")

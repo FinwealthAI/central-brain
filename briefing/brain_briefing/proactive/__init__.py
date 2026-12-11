@@ -1,5 +1,5 @@
 """Nhắc chủ động — code thuần, KHÔNG LLM. Timer chạy mỗi 5 phút, đọc các MCP CHỈ ĐỌC của các dự án con rồi đẩy vào
-App OpenClaw (gateway.send: chat.inject + thông báo iPhone chung chung, không kèm nội dung).
+App OpenClaw (gateway.send: chat.inject + thông báo iPhone = tiêu đề loại nhắc + các từ đầu của tin).
 
 Bố cục (quy hoạch cho nhiều dự án con):
   core.py     Item / State / Policy / route / render — chính sách gửi chung, không biết gì về dự án con
@@ -16,13 +16,16 @@ Thêm một loại nhắc / một dự án con:
   2. Viết hàm thuần `xxx_items(data, now) -> list[Item]` (có test), khoá `Item.key` ổn định: mỗi khoá chỉ báo một lần
      (21 ngày); điều kiện đổi (giá, hạn…) thì đưa vào khoá để báo lại. `urgent=True` gửi ngay (giờ yên lặng thì giữ),
      False thì gộp vào tin 21:00; `until` = mốc tin hết ý nghĩa.
-  3. Thêm `Rule(kind, source, when, what, needs, check)` vào RULES của module (dự án con mới: module mới + nối vào
+  3. Thêm `Rule(kind, source, when, what, needs, check, tools, title=...)` vào RULES của module — `title` BẮT BUỘC và
+     không trùng loại khác (biểu tượng + tên ngắn ≤ 30 ký tự, vd "📈 Canh giá: lệnh MUA"): là tiêu đề tin trong App và
+     tiêu đề thông báo iPhone; `tools` = mọi "server.tool" loại nhắc gọi (make tokens kiểm) (dự án con mới: module mới + nối vào
      rules/__init__.py). `needs` trả [] ngoài giờ / khi hôm nay đã xét (ctx.done_today) để khỏi gọi MCP thừa; `check`
      trả None khi chưa đủ dữ liệu (lượt sau thử lại), xét xong thì ctx.mark_today(kind) nếu chỉ xét một lần mỗi ngày.
   4. Nếu cần chủ làm gì, tin ghi sẵn câu để chủ gõ; mọi lệnh ghi đi qua agent + thẻ duyệt, nhắc chủ động không ghi.
 
 Hạn chế làm phiền: giờ yên lặng (mặc định 22:00–07:00) giữ tin gấp tới hết giờ yên lặng rồi gửi một tin gộp; tối đa
-N tin gấp mỗi ngày (mặc định 8, mỗi lượt chạy gộp mọi mục thành MỘT tin), quá thì dồn vào tin gộp 21:00. Tin tối chỉ
+N tin gấp mỗi ngày (mặc định 8; mỗi lượt các mục cùng tiêu đề gộp một tin, khác tiêu đề thì tách tin), quá thì dồn
+vào tin gộp 21:00 (tiêu đề "🌙 Tin tối", bên trong chia mục theo tiêu đề). Tin tối chỉ
 gửi khi có ít nhất một mục.
 """
 
@@ -76,9 +79,10 @@ def describe(rules: list[Rule] | None = None) -> str:
     """Bảng danh mục loại nhắc (lệnh `brain-briefing proactive --list`)."""
     rules = RULES if rules is None else rules
     on = {r.kind for r in active_rules()}
-    rows = [f"{'loại':<17} {'nguồn':<11} {'lịch xét':<47} điều kiện"]
+    rows = [f"{'loại':<17} {'nguồn':<11} {'tiêu đề':<28} {'lịch xét':<47} điều kiện"]
     for r in rules:
-        rows.append(f"{r.kind + ('' if r.kind in on else ' (tắt)'):<17} {r.source:<11} {r.when:<47} {r.what}")
+        rows.append(f"{r.kind + ('' if r.kind in on else ' (tắt)'):<17} {r.source:<11} {r.title:<28} {r.when:<47} "
+                    f"{r.what}")
     return "\n".join(rows)
 
 

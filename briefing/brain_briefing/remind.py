@@ -3,8 +3,8 @@
   comm-radar (bấm Nhận việc) → POST /remind trên dịch vụ phone (Bearer COMM_RADAR_REMIND_TOKEN, chỉ từ máy này)
   → hàng đợi SQLite → Gateway `node.invoke` `reminders.add` trên iPhone.
 
-iPhone chưa nhận lệnh (App OpenClaw đang đóng): giữ trong hàng đợi, thử lại, và báo iPhone bằng thông báo CHUNG
-(không kèm nội dung việc) để chủ mở App. Thử lại sau lỗi: kiểm `reminders.list` trước, tránh tạo trùng.
+iPhone chưa nhận lệnh (App OpenClaw đang đóng): giữ trong hàng đợi, thử lại, và báo iPhone (tiêu đề
+gateway.REMIND_TITLE, dưới là tên các việc đang chờ) để chủ mở App. Thử lại sau lỗi: kiểm `reminders.list` trước, tránh tạo trùng.
 
 Tên việc chứa tên thật người khác → không được quay về agent (Gemini): lời nhắc mang dấu MARKER ở đầu tên, /ingest
 bỏ các dòng có dấu này (agent vẫn thấy việc qua MCP comm-radar, đã ẩn danh).
@@ -37,7 +37,6 @@ RETRY_FOR = timedelta(days=3)
 MAX_BACKOFF_S = 1800
 ALERT_EVERY = timedelta(minutes=30)
 INVOKE_TIMEOUT_MS = 30_000
-ALERT_TITLE = "Việc mới từ comm-radar"
 ALERT_BODY = "Mở OpenClaw để thêm việc vừa nhận vào Lời nhắc."
 # lỗi iPhone trả về mà thử lại cũng vô ích (thiếu quyền Lời nhắc, dữ liệu sai): báo chủ ngay, thôi thử
 PERMANENT = ("REMINDERS_PERMISSION", "REMINDERS_INVALID", "PERMISSION_MISSING", "not allowed", "denied")
@@ -183,7 +182,7 @@ def _permanent(error: str) -> bool:
 
 
 async def deliver(queue: Queue, rpc: Rpc, now: datetime, *,
-                  alert: Callable[[], Awaitable[Any]], report: Callable[[str], Awaitable[Any]]) -> int:
+                  alert: Callable[[str], Awaitable[Any]], report: Callable[[str], Awaitable[Any]]) -> int:
     """Gửi các lời nhắc tới hạn. Trả số lời nhắc đã tạo. Không ném GatewayError."""
     rows = queue.due(now)
     if not rows:
@@ -230,7 +229,7 @@ async def deliver(queue: Queue, rpc: Rpc, now: datetime, *,
         made += 1
         log.info("đã tạo lời nhắc iPhone %s", key)
     if unreachable:
-        await _maybe_alert(queue, now, alert)
+        await _maybe_alert(queue, now, alert, [r["title"] for r in rows])
     return made
 
 
@@ -242,9 +241,12 @@ def _retry_or_give_up(queue: Queue, row: sqlite3.Row, now: datetime, error: str,
     queue.defer(row["key"], row["attempts"] + 1 if attempts is None else attempts, now, error)
 
 
-async def _maybe_alert(queue: Queue, now: datetime, alert: Callable[[], Awaitable[Any]]) -> None:
+async def _maybe_alert(queue: Queue, now: datetime, alert: Callable[[str], Awaitable[Any]],
+                       titles: list[str]) -> None:
+    """Thông báo iPhone: tiêu đề cố định + các từ đầu = tên việc đang chờ (rồi câu nhắc mở App)."""
     last = queue.get_meta("alerted_at")
     if last and now - datetime.fromisoformat(last) < ALERT_EVERY:
         return
     queue.set_meta("alerted_at", now.isoformat(timespec="seconds"))
-    await alert()
+    names = "; ".join(dict.fromkeys(t for t in titles if t))
+    await alert((f"{len(titles)} việc: {names}. " if names else "") + ALERT_BODY)

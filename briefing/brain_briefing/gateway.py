@@ -1,5 +1,9 @@
 """Gửi bản tin / cảnh báo trực tiếp vào App OpenClaw qua Gateway WebSocket (`chat.inject` trên loopback), rồi báo
-iPhone bằng thông báo chung chung (`push.test`).
+iPhone (`push.test`).
+
+Quy ước MỌI tin: có TIÊU ĐỀ riêng theo loại tin (`send(..., title=...)` bắt buộc, không có mặc định) — tiêu đề là
+dòng đầu của tin trong chat và là tiêu đề thông báo iPhone; dưới tiêu đề thông báo là các từ đầu của tin (`preview`:
+bỏ ký hiệu markdown, che dãy số dài như số tài khoản, ≤ 110 ký tự). Thêm loại tin mới = đặt tiêu đề mới cho nó.
 
 Không dùng thư viện WebSocket ngoài; chỉ cho phép địa chỉ loopback (`127.0.0.1`, `localhost`, `::1`).
 Token KHÔNG BAO GIỜ xuất hiện trong thông báo lỗi.
@@ -11,6 +15,7 @@ import asyncio
 import base64
 import json
 import os
+import re
 import struct
 import sys
 from datetime import datetime
@@ -180,11 +185,35 @@ async def _rpc_call(
 WEEKDAYS = ("Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật")
 
 
-def headed(label: str, text: str, now: datetime | None = None) -> str:
+def headed(title: str, text: str, now: datetime | None = None) -> str:
     """Tách tin khỏi tin trước trong app: đường kẻ + tiêu đề có ngày giờ (app vẽ markdown)."""
     now = now or datetime.now()
     stamp = f"{WEEKDAYS[now.weekday()]} {now:%d/%m} · {now:%H:%M}"
-    return f"---\n\n### {label} — {stamp}\n\n{text}"
+    return f"---\n\n### {title} — {stamp}\n\n{text}"
+
+
+PREVIEW_CHARS = 110
+_MARKUP = re.compile(r"[*_`|]")
+_LONG_DIGITS = re.compile(r"\d{6,}")  # số tài khoản / số thẻ: không đưa ra khỏi máy
+# đầu dòng: biểu tượng, gạch đầu dòng, #, >, đường kẻ (tiêu đề thông báo đã có biểu tượng)
+_LEAD = re.compile(r"^[^\w«\"(]+")
+
+
+def _plain(line: str) -> str:
+    return _LEAD.sub("", " ".join(_MARKUP.sub("", line or "").split()))
+
+
+def preview(text: str, title: str = "", limit: int = PREVIEW_CHARS) -> str:
+    """Các từ đầu của tin cho thông báo iPhone. Dòng đầu trùng tiêu đề thì bỏ (không lặp lại)."""
+    lines = [_plain(ln) for ln in (text or "").strip().splitlines()]
+    lines = [ln for ln in lines if ln]
+    if len(lines) > 1 and title and lines[0].casefold().startswith(_plain(title).casefold()):
+        lines = lines[1:]
+    flat = _LONG_DIGITS.sub("•••", " ".join(lines))
+    if len(flat) <= limit:
+        return flat
+    cut = flat[: limit - 1]
+    return (cut.rsplit(" ", 1)[0] if " " in cut[limit // 2:] else cut) + "…"
 
 
 async def send(
@@ -194,49 +223,48 @@ async def send(
     *,
     session_key: str = "agent:main:main",
     agent_id: str = "main",
-    label: str = "Bản tin",
+    title: str,
     timeout: float = 20.0,
     alert: bool = True,
 ) -> int:
-    """Đẩy nội dung vào phiên chat trên App OpenClaw bằng `chat.inject`, rồi (alert) báo iPhone. Trả số tin đã gửi (1)."""
+    """Đẩy nội dung vào phiên chat trên App OpenClaw bằng `chat.inject`, rồi (alert) báo iPhone: tiêu đề + các từ đầu
+    của tin. Trả số tin đã gửi (1)."""
     body = (text or "").strip()
     if not body:
         return 0
-    label = (label or "Bản tin")[:100]
+    title = " ".join((title or "").split())[:100]
+    if not title:
+        raise ValueError("tin gửi App phải có tiêu đề (title)")
     # không dùng `label` của chat.inject (chỉ thêm "[nhãn]" chữ thường): tự đặt tiêu đề + đường kẻ cho dễ tách tin
     params = {
         "sessionKey": (session_key or "agent:main:main").strip(),
         "agentId": (agent_id or "main").strip(),
-        "message": headed(label, body),
+        "message": headed(title, body),
     }
     await _rpc_call(gateway_url, token, "chat.inject", params, timeout=timeout)
     if alert:
-        await alert_phone(gateway_url, token, label, timeout=timeout)
+        await alert_phone(gateway_url, token, title, body=preview(body, title), timeout=timeout)
     return 1
 
 
+# Tiêu đề các tin không thuộc nhắc chủ động (nhắc chủ động: `Rule.title` trong proactive/rules/). Tin mới → tiêu đề mới.
+DIGEST_TITLE = "📒 Báo cáo cuối ngày"
+GUARD_TITLE = "🛡 Cảnh báo guard"
+SYSTEM_TITLE = "⚠️ Cảnh báo hệ thống"
+HEALTH_TITLE = "❤️ Sức khoẻ"
+REMIND_TITLE = "📡 Việc mới từ comm-radar"  # iPhone chưa nhận lệnh thêm lời nhắc: nhắc mở App
+# tác vụ định kỳ OpenClaw (cronwatch): tiêu đề = tên tác vụ
+
 ALERT_BODY = "Có tin mới — mở OpenClaw để xem."
 CRON_ALERT_BODY = "Tác vụ định kỳ đã chạy xong — mở OpenClaw để xem."
-# Dòng mô tả cố định theo LOẠI tin (nhãn): biết là tin gì mà nội dung vẫn không rời máy
-ALERT_BODIES = {
-    "Báo cáo cuối ngày": "Báo cáo hôm nay đã sẵn sàng.",
-    "Nhắc chủ động": "Có việc cần bạn để ý.",
-    "Sức khoẻ": "Có số liệu sức khoẻ mới.",
-    "Cảnh báo hệ thống": "Hệ thống có lỗi cần xem.",
-    "Cảnh báo guard": "Workspace của bot có thay đổi cần xem.",
-}
-
-
-def alert_body(title: str) -> str:
-    return ALERT_BODIES.get((title or "").strip(), ALERT_BODY)
 
 
 async def alert_phone(gateway_url: str, token: str, title: str, *, body: str | None = None,
                       timeout: float = 20.0) -> int:
     """Báo iPhone có tin mới (APNs qua `push.test` → trạm chuyển tiếp cục bộ → relay OpenClaw → Apple).
 
-    Chỉ gửi TIÊU ĐỀ chung chung (nhãn tin) + câu mô tả cố định theo loại tin (`ALERT_BODIES`, hoặc `body`
-    do mã gọi tự đặt, cũng phải là câu cố định): nội dung tin không bao giờ rời máy theo đường này.
+    Tiêu đề = tiêu đề loại tin; `body` = các từ đầu của tin (`preview`: đã che dãy số dài) — phần này RỜI máy
+    (relay OpenClaw → Apple), nên chỉ gửi đoạn đầu ngắn, không bao giờ cả tin. Không có `body` → câu chung chung.
     Không bao giờ ném lỗi — tin đã nằm trong chat; báo không được thì chỉ ghi log. Trả số máy đã báo.
     """
     try:
@@ -251,7 +279,8 @@ async def alert_phone(gateway_url: str, token: str, title: str, *, body: str | N
             continue
         try:
             await _rpc_call(gateway_url, token, "push.test",
-                            {"nodeId": node_id, "title": (title or "OpenClaw")[:60], "body": (body or alert_body(title))[:120]},
+                            {"nodeId": node_id, "title": (title or "OpenClaw")[:60],
+                             "body": _LONG_DIGITS.sub("•••", body or ALERT_BODY)[:120]},
                             timeout=timeout)
             sent += 1
         except GatewayError as exc:

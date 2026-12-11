@@ -44,11 +44,11 @@ async def _write_server_frame(writer: asyncio.StreamWriter, obj: dict) -> None:
 
 def test_gateway_refuses_non_loopback_and_short_token():
     with pytest.raises(gateway.GatewayError, match="loopback"):
-        anyio.run(lambda: gateway.send("ws://8.8.8.8:18789", "t" * 32, "hello"))
+        anyio.run(lambda: gateway.send("ws://8.8.8.8:18789", "t" * 32, "hello", title="T"))
     with pytest.raises(gateway.GatewayError, match="ws://"):
-        anyio.run(lambda: gateway.send("https://127.0.0.1:18789", "t" * 32, "hello"))
+        anyio.run(lambda: gateway.send("https://127.0.0.1:18789", "t" * 32, "hello", title="T"))
     with pytest.raises(gateway.GatewayError, match="OPENCLAW_GATEWAY_TOKEN"):
-        anyio.run(lambda: gateway.send("ws://127.0.0.1:18789", "short", "hello"))
+        anyio.run(lambda: gateway.send("ws://127.0.0.1:18789", "short", "hello", title="T"))
 
 
 def test_gateway_inject_roundtrip_and_token_redaction():
@@ -90,7 +90,7 @@ def test_gateway_inject_roundtrip_and_token_redaction():
         port = srv.sockets[0].getsockname()[1]
         url = f"ws://127.0.0.1:{port}"
         try:
-            n = await gateway.send(url, secret_token, "Bản tin sáng thử nghiệm", label="Bản tin sáng")
+            n = await gateway.send(url, secret_token, "Bản tin sáng thử nghiệm", title="Bản tin sáng")
             assert n == 1
             inject = next(m for m in seen if m.get("method") == "chat.inject")
             assert inject["params"]["sessionKey"] == "agent:main:main"
@@ -102,7 +102,7 @@ def test_gateway_inject_roundtrip_and_token_redaction():
 
             bad_tok = "w" * 48
             with pytest.raises(gateway.GatewayError) as exc_info:
-                await gateway.send(url, bad_tok, "x")
+                await gateway.send(url, bad_tok, "x", title="T")
             assert bad_tok not in str(exc_info.value)
         finally:
             srv.close()
@@ -131,21 +131,41 @@ def test_alert_phone_sends_generic_text_to_ios_nodes_only():
     mp = _pytest.MonkeyPatch()
     mp.setattr(gateway, "_rpc_call", fake_rpc)
     try:
-        n = anyio.run(lambda: gateway.alert_phone("ws://127.0.0.1:1", "t" * 32, "Báo cáo cuối ngày"))
+        n = anyio.run(lambda: gateway.alert_phone("ws://127.0.0.1:1", "t" * 32, "📒 Báo cáo cuối ngày",
+                                                  body="Bộ nhớ đổi 2 file, TK 0001234567"))
     finally:
         mp.undo()
     assert n == 1
     pushes = [p for m, p in calls if m == "push.test"]
     assert [p["nodeId"] for p in pushes] == ["ip1", "share"]
-    assert pushes[0]["title"] == "Báo cáo cuối ngày"
-    assert pushes[0]["body"] == "Báo cáo hôm nay đã sẵn sàng."
+    assert pushes[0]["title"] == "📒 Báo cáo cuối ngày"
+    assert pushes[0]["body"] == "Bộ nhớ đổi 2 file, TK •••"                    # số tài khoản không rời máy
 
 
-def test_alert_body_per_label_falls_back_to_generic():
-    assert gateway.alert_body("Sức khoẻ") == "Có số liệu sức khoẻ mới."
-    assert gateway.alert_body("Cảnh báo hệ thống") == "Hệ thống có lỗi cần xem."
-    assert gateway.alert_body("Bản tin") == gateway.ALERT_BODY
-    assert gateway.alert_body("") == gateway.ALERT_BODY
+def test_preview_first_words_without_title_markup_or_account_numbers():
+    text = "📒 Báo cáo cuối ngày · 10/12\n🧠 **Bộ nhớ** (1 file):\n  M MEMORY.md\n" + "chữ " * 60
+    out = gateway.preview(text, "📒 Báo cáo cuối ngày")
+    assert out.startswith("Bộ nhớ (1 file): M MEMORY.md chữ") and out.endswith("…") and len(out) <= 110
+    assert gateway.preview("💬 nhắn TK 012345678 nhé", "x") == "nhắn TK ••• nhé"
+    assert gateway.preview("một dòng", "một dòng") == "một dòng"                 # chỉ một dòng: giữ
+
+
+def test_send_requires_title_and_pushes_preview(monkeypatch):
+    calls: list[tuple[str, dict]] = []
+
+    async def fake_rpc(url, token, method, params, *, timeout=20.0):
+        calls.append((method, params))
+        return {"nodes": [{"nodeId": "ip1", "platform": "iOS 27"}]} if method == "node.list" else {"ok": True}
+
+    monkeypatch.setattr(gateway, "_rpc_call", fake_rpc)
+    with pytest.raises(ValueError):
+        anyio.run(lambda: gateway.send("ws://127.0.0.1:1", "t" * 32, "tin", title=" "))
+    anyio.run(lambda: gateway.send("ws://127.0.0.1:1", "t" * 32, "⚠️ Trùng lịch 10/12: 16:00 A ↔ 16:30 B",
+                                   title="⚠️ Trùng lịch"))
+    push = next(p for m, p in calls if m == "push.test")
+    assert push["title"] == "⚠️ Trùng lịch" and push["body"] == "Trùng lịch 10/12: 16:00 A ↔ 16:30 B"
+    inject = next(p for m, p in calls if m == "chat.inject")
+    assert "### ⚠️ Trùng lịch — " in inject["message"]
 
 
 def test_alert_phone_never_raises(monkeypatch):
@@ -164,9 +184,9 @@ def test_send_alert_flag(monkeypatch):
         return {"nodes": []} if method == "node.list" else {"ok": True}
 
     monkeypatch.setattr(gateway, "_rpc_call", fake_rpc)
-    anyio.run(lambda: gateway.send("ws://127.0.0.1:1", "t" * 32, "tin", alert=False))
+    anyio.run(lambda: gateway.send("ws://127.0.0.1:1", "t" * 32, "tin", title="T", alert=False))
     assert methods == ["chat.inject"]
-    anyio.run(lambda: gateway.send("ws://127.0.0.1:1", "t" * 32, "tin"))
+    anyio.run(lambda: gateway.send("ws://127.0.0.1:1", "t" * 32, "tin", title="T"))
     assert methods[1:] == ["chat.inject", "node.list"]
 
 

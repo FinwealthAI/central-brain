@@ -191,23 +191,28 @@ def test_run_end_to_end(tmp_path):
     async def connect(server, timeout):
         yield FakeClient(server, calls)
 
-    async def send(text):
+    titles = []
+
+    async def send(text, title=""):
         sent.append(text)
+        titles.append(title)
 
     settings = SimpleNamespace(notify_dir=tmp_path)
     to_names = lambda text: text.replace("KH-A", "Anh Hùng")  # noqa: E731
     run = lambda now: proactive.run(servers(), settings, now, proactive.Policy(), to_names,  # noqa: E731
                                     connect=connect, send=send)
-    assert anyio.run(run, at(15, 2)) == 1
-    assert len(sent) == 1 and "Anh Hùng" in sent[0] and "KH-A" not in sent[0]
-    assert "Trùng lịch" in sent[0] and "FPT về hôm nay" in sent[0] and "Nộp hồ sơ" in sent[0]
+    # mỗi loại nhắc một tin, tiêu đề riêng
+    assert anyio.run(run, at(15, 2)) == 3
+    assert titles == ["⏰ Việc sắp tới hạn", "⚠️ Trùng lịch", "💰 THP: cổ tức về hôm nay"]
+    assert "Nộp hồ sơ Anh Hùng" in sent[0] and "KH-A" not in sent[0]
+    assert "Trùng lịch" in sent[1] and "FPT về hôm nay" in sent[2]
     assert ("thp", "get_portfolio_assistant", {"days": 7}) in calls
     # lượt sau: không lặp tin, không hỏi THP lần nữa trong ngày
     calls.clear()
     assert anyio.run(run, at(15, 7)) == 0
     assert not any(c[:2] == ("thp", "get_portfolio_assistant") for c in calls)
     saved = json.loads((tmp_path / "proactive.json").read_text(encoding="utf-8"))
-    assert saved["marks"]["thp"] == "2026-12-10" and saved["count"] == 1
+    assert saved["marks"]["thp"] == "2026-12-10" and saved["count"] == 3
 
 
 def test_run_send_failure_keeps_items(tmp_path):
@@ -217,11 +222,11 @@ def test_run_send_failure_keeps_items(tmp_path):
 
     attempts = []
 
-    async def failing(text):
+    async def failing(text, title=""):
         attempts.append(text)
         raise gateway.GatewayError("tắt")
 
-    async def ok(text):
+    async def ok(text, title=""):
         attempts.append(text)
 
     settings = SimpleNamespace(notify_dir=tmp_path)
@@ -242,7 +247,7 @@ def test_run_any_send_error_keeps_items_and_saves_after_each_send(tmp_path):
     settings = SimpleNamespace(notify_dir=tmp_path)
     seen = []
 
-    async def crash(text):
+    async def crash(text, title=""):
         # tin chưa tới máy: đã nằm sẵn trong hàng chờ trên đĩa (tiến trình bị giết lúc này cũng không mất tin)
         seen.append(json.loads((tmp_path / "proactive.json").read_text(encoding="utf-8")))
         raise RuntimeError("đứt giữa chừng")
@@ -257,7 +262,7 @@ def test_run_any_send_error_keeps_items_and_saves_after_each_send(tmp_path):
 def test_run_skips_when_another_run_holds_lock(tmp_path):
     import fcntl
 
-    async def never(text):
+    async def never(text, title=""):
         raise AssertionError("không được gửi")
 
     with open(tmp_path / "proactive.lock", "a") as lock:
@@ -384,9 +389,12 @@ def test_evening_silent_when_nothing_and_grouped_otherwise():
     assert proactive.route(state, [], at(21, 2), policy) == []
     left = proactive.Item(key="l1", kind="leftover", text="⏳ A", urgent=False)
     bday = proactive.Item(key="s1", kind="special", text="🎂 B", urgent=False)
-    out = proactive.route(state, [left, bday], at(21, 7), policy)
-    assert proactive.render(*out[0]) == "🌙 Tin tối\nViệc tồn hôm nay:\n⏳ A\nKhác:\n🎂 B"
-    assert proactive.render(proactive.BATCH_TITLE, [asdict_item(bday)]) == "🌙 Tin tối\n🎂 B"
+    left.title, bday.title = "⏳ Việc tồn hôm nay", "🎂 Ngày đặc biệt"
+    out = proactive.route(state, [bday, left], at(21, 7), policy)
+    assert out[0][0] == proactive.BATCH_TITLE
+    # tin tối: mỗi tiêu đề một mục, việc tồn trước
+    assert proactive.render(*out[0]) == "**⏳ Việc tồn hôm nay**\n⏳ A\n\n**🎂 Ngày đặc biệt**\n🎂 B"
+    assert proactive.render(proactive.BATCH_TITLE, [asdict_item(bday)]) == "🎂 B"
 
 
 def asdict_item(it):
@@ -420,7 +428,7 @@ def test_noon_end_to_end(tmp_path, linh, expect):
         c.linh = linh
         yield c
 
-    async def send(text):
+    async def send(text, title=""):
         sent.append(text)
 
     settings = SimpleNamespace(notify_dir=tmp_path)
@@ -493,7 +501,7 @@ def test_receive_end_to_end_asks_thp_hourly(tmp_path):
     async def connect(server, timeout):
         yield ReceiveClient(server, calls)
 
-    async def send(text):
+    async def send(text, title=""):
         sent.append(text)
 
     settings = SimpleNamespace(notify_dir=tmp_path)
@@ -606,14 +614,14 @@ def test_run_price_watch_and_directive_once(tmp_path):
     async def connect(server, timeout):
         yield WatchClient(server, calls)
 
-    async def send(text):
+    async def send(text, title=""):
         sent.append(text)
 
     settings = SimpleNamespace(notify_dir=tmp_path)
     run = lambda now: proactive.run(servers(), settings, now, proactive.Policy(), str,  # noqa: E731
                                     connect=connect, send=send)
-    assert anyio.run(run, at(10, 30)) == 1
-    assert "MUA VCB ĐẠT giá" in sent[0] and "Ms Phương chỉ đạo" in sent[0] and "mua FPT giá 45 giá trị 500M" in sent[0]
+    assert anyio.run(run, at(10, 30)) == 2                                       # canh giá + chỉ đạo: hai tin
+    assert "MUA VCB ĐẠT giá" in sent[0] and "Ms Phương chỉ đạo" in sent[1] and "mua FPT giá 45 giá trị 500M" in sent[1]
     assert ("thp", "get_price_watch", {}) in calls
     assert ("comm-radar", "list_trade_directives", {"hours": 24}) in calls
     assert anyio.run(run, at(10, 35)) == 0                                       # không lặp
@@ -708,7 +716,7 @@ def run_all(tmp_path, now, calls, sent, rules=None):
     async def connect(server, timeout):
         yield AllClient(server, calls)
 
-    async def send(text):
+    async def send(text, title=""):
         sent.append(text)
 
     return anyio.run(lambda: proactive.run(servers(), SimpleNamespace(notify_dir=tmp_path), now, proactive.Policy(),
@@ -717,11 +725,12 @@ def run_all(tmp_path, now, calls, sent, rules=None):
 
 def test_morning_run_calls_each_tool_once_and_sends_new_kinds(tmp_path):
     calls, sent = [], []
-    assert run_all(tmp_path, at(8, 31), calls, sent) == 1
+    assert run_all(tmp_path, at(8, 31), calls, sent) == 3   # trùng lịch, bản tin sáng, chưa trả lời: 3 tin
     # THP_DAY dùng chung cho monthly_fees + morning_bulletin: gọi đúng một lần; get_contact_activity cũng vậy
     assert calls.count(("thp", "get_portfolio_assistant", {"days": 1})) == 1
     assert calls.count(("comm-radar", "get_contact_activity", {"hours": 12})) == 1
-    assert "chưa thấy gửi bản tin sáng cho Ms Phương" in sent[0] and "nhắn 51 phút chưa trả lời" in sent[0]
+    assert any("chưa thấy gửi bản tin sáng cho Ms Phương" in t for t in sent)
+    assert any("nhắn 51 phút chưa trả lời" in t for t in sent)
     calls.clear()
     assert run_all(tmp_path, at(8, 36), calls, sent) == 0               # không lặp; hôm nay đã xét xong
     assert ("thp", "get_portfolio_assistant", {"days": 1}) not in calls
@@ -769,3 +778,32 @@ def test_rules_declare_every_tool_they_call(tmp_path):
         (tmp_path / str(hour)).mkdir()
         run_all(tmp_path / str(hour), at(hour, minute), calls, [])
         assert calls and {(c[0], c[1]) for c in calls} <= declared, (hour, calls)
+
+
+def test_every_rule_has_unique_title_and_items_carry_it(tmp_path):
+    titles = [r.title for r in proactive.RULES]
+    assert all(t.strip() for t in titles) and len(set(titles)) == len(titles)
+    sent = []
+
+    @asynccontextmanager
+    async def connect(server, timeout):
+        yield AllClient(server, [])
+
+    async def send(text, title=""):
+        sent.append((title, text))
+
+    anyio.run(lambda: proactive.run(servers(), SimpleNamespace(notify_dir=tmp_path), at(8, 31), proactive.Policy(),
+                                    str, connect=connect, send=send))
+    by_kind = {r.title: r.kind for r in proactive.RULES}
+    assert sent and all(title in by_kind for title, _ in sent)
+    assert not any(text.startswith(proactive.URGENT_TITLE) for _, text in sent)  # tiêu đề nằm ở gateway, không ở thân
+
+
+def test_daily_cap_counts_messages_and_old_queue_items_get_fallback_title():
+    policy, state = proactive.Policy(daily_max=1), proactive.State()
+    a = proactive.Item(key="a", kind="deadline", text="⏰ A", urgent=True, title="⏰ Việc sắp tới hạn")
+    b = proactive.Item(key="b", kind="conflict", text="⚠️ B", urgent=True, title="⚠️ Trùng lịch")
+    out = proactive.route(state, [a, b], at(10), policy)
+    assert [t for t, _ in out] == ["⏰ Việc sắp tới hạn"] and [r["key"] for r in state.batch] == ["b"]
+    state2 = proactive.State(held=[{"key": "x", "kind": "deadline", "text": "cũ", "urgent": True}])
+    assert proactive.route(state2, [], at(10), proactive.Policy())[0][0] == proactive.URGENT_TITLE

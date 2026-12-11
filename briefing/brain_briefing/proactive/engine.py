@@ -4,6 +4,8 @@
 Một loại nhắc (Rule) gồm:
   kind    tên loại = Item.kind = khoá mốc trong State.marks
   source  dự án con cung cấp dữ liệu (tên server trong sources.toml), để liệt kê / tắt theo nguồn
+  title   TIÊU ĐỀ tin (bắt buộc, duy nhất): dòng đầu tin trong App + tiêu đề thông báo iPhone (dưới là các từ đầu
+          của tin). Loại nhắc mới = tiêu đề mới.
   when    lịch xét, viết cho người đọc (`brain-briefing proactive --list`)
   what    điều kiện báo, viết cho người đọc
   needs   ctx → các bước đọc MCP lượt này ([] = chưa tới giờ / hôm nay đã xét xong → không gọi, không xét)
@@ -23,7 +25,7 @@ from datetime import date, datetime
 from typing import Any
 
 from .. import gateway, mcpcall, sources
-from .core import BATCH_TITLE, LABEL, MAX_QUEUE, URGENT_TITLE, Item, Policy, State, log, render, route
+from .core import BATCH_TITLE, MAX_QUEUE, Item, Policy, State, log, render, route
 
 # Một lượt phải xong trong TimeoutStartSec của unit (4 phút): mỗi bước ≤ 20 s, mỗi server ≤ 60 s mỗi vòng hỏi,
 # các server chạy song song; tối đa 2 vòng hỏi + 2 tin gửi (20 s/tin) ≈ 160 s.
@@ -40,6 +42,7 @@ class Rule:
     needs: Callable[[Ctx], list[sources.Step]]
     check: Callable[[Ctx], Awaitable[list[Item] | None]]
     tools: tuple[str, ...] = ()  # mọi "server.tool" loại nhắc có thể gọi (cả vòng hỏi thêm) — make tokens kiểm
+    title: str = ""  # tiêu đề tin — bắt buộc (rules/__init__ kiểm khi nạp)
 
 
 def required_tools(rules: Iterable[Rule]) -> dict[str, set[str]]:
@@ -139,7 +142,9 @@ async def collect(servers: dict[str, sources.Server], now: datetime, state: Stat
         except Exception as exc:  # noqa: BLE001
             log(f"{rule.kind}: lỗi khi xét ({type(exc).__name__}: {exc})")
             continue
-        items += found or []
+        for it in found or []:
+            it.title = it.title or rule.title
+            items.append(it)
     seen: set[str] = set()
     return [it for it in items if not (it.key in seen or seen.add(it.key))]
 
@@ -174,35 +179,35 @@ async def _run(path, servers, settings, now, policy, to_names, rules, connect, s
     if dry_run:
         for it in items:
             mark = "đã báo" if it.key in state.sent else "gấp" if it.urgent else "gộp 21:00"
-            print(f"[{it.kind} · {mark}] {to_names(it.text)}")
+            print(f"[{it.kind} · {mark}] {it.title}\n  {to_names(it.text)}")
         print(f"({len(items)} mục; hôm nay đã gửi {state.count if state.day == now.date().isoformat() else 0} tin gấp, "
               f"{len(state.held)} đang giữ, {len(state.batch)} chờ gộp)")
         return 0
     outgoing = route(state, items, now, policy)
-    send = send or (lambda text: gateway.send(settings.gateway_url, settings.gateway_token, text,
-                                              session_key=settings.briefing_session_key, label=LABEL))
+    send = send or (lambda text, title: gateway.send(settings.gateway_url, settings.gateway_token, text,
+                                                     session_key=settings.briefing_session_key, title=title))
     # chưa gửi được thì vẫn nằm trong hàng chờ: lưu trạng thái NGAY sau mỗi tin, tiến trình bị ngắt giữa chừng
     # cũng không gửi lại tin đã tới máy, không mất tin chưa gửi.
     def queue(title: str) -> str:
-        return "held" if title == URGENT_TITLE else "batch"
+        return "batch" if title == BATCH_TITLE else "held"
 
     for title, batch in outgoing:
         getattr(state, queue(title)).extend(batch)
-        if title == URGENT_TITLE:
+        if title != BATCH_TITLE:
             state.count = max(0, state.count - 1)  # chỉ tính vào giới hạn ngày khi đã tới máy
     state.held, state.batch = state.held[-MAX_QUEUE:], state.batch[-MAX_QUEUE:]
     state.save(path)
     sent = 0
     for title, batch in outgoing:
         try:
-            await send(to_names(render(title, batch)))
+            await send(to_names(render(title, batch)), title)
         except Exception as exc:  # noqa: BLE001 — mọi lỗi gửi: giữ trong hàng chờ cho lượt sau
             log(f"không gửi được ({type(exc).__name__}: {exc}) — giữ lại cho lượt sau")
             continue
         sent += 1
         done = {id(r) for r in batch}
         setattr(state, queue(title), [r for r in getattr(state, queue(title)) if id(r) not in done])
-        if title == URGENT_TITLE:
+        if title != BATCH_TITLE:
             state.count += 1
         state.save(path)
     return sent

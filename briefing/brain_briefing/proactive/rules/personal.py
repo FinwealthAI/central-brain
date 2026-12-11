@@ -202,14 +202,15 @@ async def _leftover(ctx: Ctx) -> list[Item] | None:
 
 RULES = [
     Rule("deadline", "comm-radar", "mỗi lượt", "việc (tự hứa / người khác nhờ) có hạn trong 5 giờ tới — gấp",
-         lambda ctx: [DEADLINE_STEP], _deadline, ("comm-radar.list_tasks",)),
+         lambda ctx: [DEADLINE_STEP], _deadline, ("comm-radar.list_tasks",), title="⏰ Việc sắp tới hạn"),
     Rule("conflict", "phone", "mỗi lượt", "hai lịch hẹn có giờ trùng nhau (iPhone + Google) — gấp",
-         lambda ctx: [AGENDA_STEP], _conflict, ("phone.get_agenda",)),
+         lambda ctx: [AGENDA_STEP], _conflict, ("phone.get_agenda",), title="⚠️ Trùng lịch"),
     Rule("special", "phone", "mỗi lượt", "sinh nhật / giỗ / kỷ niệm trong lịch, trước 3 ngày — tin tối",
-         lambda ctx: [AGENDA_STEP], _special, ("phone.get_agenda",)),
+         lambda ctx: [AGENDA_STEP], _special, ("phone.get_agenda",), title="🎂 Ngày đặc biệt"),
     Rule("claim", "comm-radar", "mỗi lượt", "tin/mail duyệt bồi thường bảo hiểm → gợi ý ghi private-finance — tin tối",
-         lambda ctx: list(CLAIM_STEPS), _claim, ("comm-radar.search_recent_discussions",)),
+         lambda ctx: list(CLAIM_STEPS), _claim, ("comm-radar.search_recent_discussions",),
+         title="🧾 Bồi thường bảo hiểm"),
     Rule("leftover", "comm-radar", "21:00–22:00, một lần",
          "việc tồn hôm nay (comm-radar) + lời nhắc iPhone tới hạn chưa xong — tin tối",
-         _leftover_needs, _leftover, ("comm-radar.list_tasks", "phone.get_agenda")),
+         _leftover_needs, _leftover, ("comm-radar.list_tasks", "phone.get_agenda"), title="⏳ Việc tồn hôm nay"),
 ]

@@ -1,5 +1,5 @@
 # Nhắc chủ động — code thuần, KHÔNG LLM: đọc MCP chỉ đọc (comm-radar, phone, thp), điều kiện thật mới gửi vào App
-# OpenClaw (+ thông báo iPhone chung chung). Giờ yên lặng + giới hạn tin/ngày: briefing/brain_briefing/proactive/ (danh mục: proactive --list).
+# OpenClaw (+ thông báo iPhone: tiêu đề loại nhắc + các từ đầu của tin). Giờ yên lặng + giới hạn tin/ngày: briefing/brain_briefing/proactive/ (danh mục: proactive --list).
 [Unit]
 Description=central-brain: nhắc chủ động
 OnFailure=central-brain-notify@%n.service

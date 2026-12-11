@@ -249,7 +249,7 @@ async def push_health(settings: Settings, store: Store, now: datetime) -> None:
         return
     try:
         await gateway.send(settings.gateway_url, settings.gateway_token, f"Sức khoẻ {now:%d/%m}\n{text}",
-                           session_key=settings.briefing_session_key, label="Sức khoẻ")
+                           session_key=settings.briefing_session_key, title=gateway.HEALTH_TITLE)
     except gateway.GatewayError as exc:
         log.warning("không đẩy được tin sức khoẻ (lần đồng bộ sau gửi lại): %s", exc)
         return
@@ -469,14 +469,14 @@ def create_app(settings: Settings, *, now=None) -> PhoneApp:
     async def rpc(method: str, params: dict, timeout: float) -> dict:
         return await gateway._rpc_call(settings.gateway_url, settings.gateway_token, method, params, timeout=timeout)
 
-    async def alert() -> None:
-        await gateway.alert_phone(settings.gateway_url, settings.gateway_token, remind.ALERT_TITLE,
-                                  body=remind.ALERT_BODY)
+    async def alert(text: str) -> None:
+        await gateway.alert_phone(settings.gateway_url, settings.gateway_token, gateway.REMIND_TITLE,
+                                  body=gateway.preview(text))
 
     async def report(text: str) -> None:
         try:
             await gateway.send(settings.gateway_url, settings.gateway_token, text,
-                               session_key=settings.briefing_session_key, label="Cảnh báo hệ thống")
+                               session_key=settings.briefing_session_key, title=gateway.SYSTEM_TITLE)
         except gateway.GatewayError as exc:
             log.warning("không báo được lỗi lời nhắc vào App: %s", exc)
 

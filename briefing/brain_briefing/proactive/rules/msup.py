@@ -132,13 +132,15 @@ async def _unanswered(ctx: Ctx) -> list[Item] | None:
 RULES = [
     Rule("directive", "comm-radar", "mỗi lượt",
          "Ms Phương chỉ đạo MUA / đổi giá mua → hỏi thêm vào kế hoạch Ms Phương và chạy lại (thẻ duyệt) — gấp",
-         lambda ctx: [DIRECTIVES], _directive, ("comm-radar.list_trade_directives",)),
+         lambda ctx: [DIRECTIVES], _directive, ("comm-radar.list_trade_directives",), title="📝 Ms Phương: chỉ đạo"),
     Rule("morning_bulletin", "comm-radar", "ngày GD, 08:00 (một lần)",
          "chưa gửi bản tin sáng cho Ms Phương (hôm nay chưa có tin nào của chủ trong chat có Ms Phương) — gấp",
-         _morning_needs, _morning, ("comm-radar.get_contact_activity", "thp.get_portfolio_assistant")),
+         _morning_needs, _morning, ("comm-radar.get_contact_activity", "thp.get_portfolio_assistant"),
+         title="📰 Ms Phương: bản tin sáng"),
     Rule("unanswered", "comm-radar", "mỗi lượt",
          "người liên hệ theo dõi (Ms Phương) nhắn quá 10 phút chưa trả lời trong cùng chat — gấp",
-         lambda ctx: [CONTACTS], _unanswered, ("comm-radar.get_contact_activity",)),
+         lambda ctx: [CONTACTS], _unanswered, ("comm-radar.get_contact_activity",),
+         title="💬 Ms Phương: chưa trả lời"),
 ]
 
 __all__ = ["RULES"]
