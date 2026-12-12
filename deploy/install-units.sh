@@ -41,11 +41,16 @@ oc_dir="$(readlink -f "$oc_dir")"
 [ -x "$ROOT/briefing/.venv/bin/brain-briefing" ] || die "chưa cài briefing — chạy: make venv"
 [ -d "$ROOT/data/workspace" ] || die "chưa có data/ — chạy deploy/init-workspace.sh (bằng $user, không sudo)"
 
-# bảng bí danh dùng chung với comm-radar: gắn CẢ THƯ MỤC chỉ đọc (gắn một file sẽ trỏ mãi vào bản cũ khi trình soạn
-# thảo lưu bằng cách thay file)
-aliases="$(env_get BRAIN_ALIASES_FILE "$(dirname "$ROOT")/comm-radar/config/aliases.yaml")"
+# bảng bí danh: BẢN CHÉP của central-brain, lấy từ comm-radar qua API (brain-briefing aliases-sync, timer 5 phút) —
+# không đọc thẳng file của comm-radar. Gắn CẢ THƯ MỤC chỉ đọc (aliases-sync thay cả file khi ghi).
+aliases="$(env_get BRAIN_ALIASES_FILE "$ROOT/data/aliases/aliases.yaml")"
+case "$aliases" in */comm-radar/*) die "BRAIN_ALIASES_FILE đang trỏ vào thư mục comm-radar — bỏ dòng này trong .env (central-brain tự chép bảng qua API về data/aliases/)" ;; esac
+sudo -u "$user" mkdir -p -m 700 "$(dirname "$aliases")"
+sudo -u "$user" env CENTRAL_BRAIN_DIR="$ROOT" CENTRAL_BRAIN_ALIASES="$aliases" \
+  "$ROOT/briefing/.venv/bin/brain-briefing" --env-file "$ENV_FILE" aliases-sync ||
+  echo "! Chưa chép được bảng bí danh từ comm-radar (xem lỗi trên; cần comm-radar chạy, NAMES_TOKEN = COMM_RADAR_NAMES_TOKEN)"
 aliases="$(readlink -f "$aliases" || true)"
-[ -f "$aliases" ] || die "không thấy bảng bí danh $aliases — tạo từ comm-radar/config/aliases.example.yaml hoặc đặt BRAIN_ALIASES_FILE"
+[ -f "$aliases" ] || die "chưa có bảng bí danh $aliases — đặt COMM_RADAR_NAMES_TOKEN (= NAMES_TOKEN của comm-radar), bật comm-radar có config/aliases.yaml rồi chạy lại"
 [[ "$aliases" =~ ^/[A-Za-z0-9/._-]+$ ]] || die "đường dẫn bảng bí danh có ký tự đặc biệt: $aliases"
 aliases_dir="$(dirname "$aliases")"
 gemini_flag=()
@@ -59,9 +64,10 @@ backup_dir="$(env_get BACKUP_DIR)"
 units=(central-brain-gateway.service central-brain-guard.service central-brain-guard.path central-brain-guard.timer
        central-brain-digest.service central-brain-digest.timer central-brain-notify@.service central-brain-phone.service
        central-brain-pushrelay.socket central-brain-pushrelay.service central-brain-cronwatch.service
-       central-brain-cronwatch.timer central-brain-proactive.service central-brain-proactive.timer)
+       central-brain-cronwatch.timer central-brain-proactive.service central-brain-proactive.timer
+       central-brain-aliases.service central-brain-aliases.timer)
 enable=(central-brain-gateway.service central-brain-guard.path central-brain-guard.timer central-brain-digest.timer
-        central-brain-pushrelay.socket central-brain-cronwatch.timer central-brain-proactive.timer)
+        central-brain-pushrelay.socket central-brain-cronwatch.timer central-brain-proactive.timer central-brain-aliases.timer)
 if [ -n "$(env_get PHONE_INGEST_TOKEN)" ]; then
   sudo -u "$user" mkdir -p -m 700 "$ROOT/data/phone"
   enable+=(central-brain-phone.service)
@@ -126,7 +132,7 @@ if [ "$start" = 1 ]; then
   systemctl restart central-brain-pushrelay.socket
   systemctl restart central-brain-gateway.service
   systemctl start central-brain-guard.path central-brain-guard.timer central-brain-digest.timer central-brain-cronwatch.timer \
-    central-brain-proactive.timer
+    central-brain-proactive.timer central-brain-aliases.timer
   [ -n "$backup_dir" ] && systemctl start central-brain-backup.timer
 fi
 echo "OK. Kiểm tra: make hardening   ·   Bật: sudo systemctl restart central-brain-gateway"

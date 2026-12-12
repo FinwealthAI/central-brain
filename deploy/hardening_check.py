@@ -648,6 +648,9 @@ def check_runtime(rep: Report, env: dict[str, str]) -> None:
     aliases = envs.get("CENTRAL_BRAIN_ALIASES", "")
     rep.check(bool(aliases) and Path(aliases).is_file(), "gateway: có bảng bí danh cho alias-guard",
               f"gateway: CENTRAL_BRAIN_ALIASES thiếu/không có file ({aliases or 'chưa đặt'}) — Gemini sẽ bị chặn")
+    rep.check("/comm-radar/" not in aliases, "gateway: bảng bí danh là bản chép riêng (qua API), không đọc file comm-radar",
+              "gateway: CENTRAL_BRAIN_ALIASES trỏ vào file của comm-radar — bỏ BRAIN_ALIASES_FILE trong .env, chạy lại "
+              "sudo deploy/install-units.sh --start")
     rep.check("CENTRAL_BRAIN_PAYLOAD_AUDIT" not in envs, "gateway: không bật ghi payload kiểm tra",
               "gateway đang ghi payload kiểm tra (CENTRAL_BRAIN_PAYLOAD_AUDIT) — xong kiểm tra thì gỡ drop-in")
 
@@ -689,7 +692,8 @@ def check_runtime(rep: Report, env: dict[str, str]) -> None:
     check_pushrelay(rep, envs, binds)
 
     units = ["central-brain-guard.path", "central-brain-guard.timer", "central-brain-digest.timer",
-             "central-brain-pushrelay.socket", "central-brain-cronwatch.timer", "central-brain-proactive.timer"]
+             "central-brain-pushrelay.socket", "central-brain-cronwatch.timer", "central-brain-proactive.timer",
+             "central-brain-aliases.timer"]
     if env.get("BACKUP_DIR"):
         units.append("central-brain-backup.timer")
     if env.get("PHONE_INGEST_TOKEN"):

@@ -8,7 +8,8 @@
 //   (before_model_request với model cloud còn ẩn nội dung mọi khối <file> và che chuỗi dạng số TK.)
 //   message_sending      — tin gửi chủ: bí danh → tên; mã tự sinh NG-/TC-xxxxx → tên (hỏi comm-radar, autonames.mjs).
 // Bật trong config/openclaw.json: plugins.entries["alias-guard"].hooks.allowModelRequest + allowConversationAccess.
-// Bảng: biến môi trường CENTRAL_BRAIN_ALIASES (systemd đặt, gắn chỉ đọc từ comm-radar/config/aliases.yaml); chạy tay
+// Bảng: biến môi trường CENTRAL_BRAIN_ALIASES (systemd đặt, gắn chỉ đọc thư mục data/aliases — bản chép từ comm-radar qua
+// API, brain-briefing aliases-sync); chạy tay
 // thì BRAIN_ALIASES_FILE trong .env, rồi tới đường dẫn mặc định (xem aliasesPath).
 // Kiểm tra: đặt CENTRAL_BRAIN_PAYLOAD_AUDIT=<file .jsonl> → ghi payload SAU khi thay (deploy/privacy_audit.py quét).
 import { appendFileSync, mkdirSync } from "node:fs";

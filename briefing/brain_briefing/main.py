@@ -9,6 +9,7 @@ Bản tin sáng KHÔNG ở đây: chạy bằng cron của OpenClaw trên agent 
   brain-briefing phone-serve                         nhận dữ liệu iPhone đẩy lên + MCP lịch/lời nhắc (chỉ đọc)
   brain-briefing cron-notify                         báo iPhone khi tác vụ định kỳ OpenClaw vừa gửi tin vào chat
   brain-briefing proactive [--dry-run | --list]      nhắc chủ động (code thuần) từ các dự án con; --list: danh mục
+  brain-briefing aliases-sync                        chép bảng bí danh từ comm-radar (GET /internal/aliases) về bản riêng
 
 Tuỳ chọn chung: --env-file .env (đọc KEY=VALUE, không chạy shell), --sources sources.toml.
 Mã thoát: 0 xong; 1 lỗi (gửi không được, token có quyền ghi, cấu hình sai); 2 sai cách dùng.
@@ -196,6 +197,25 @@ async def _proactive(settings: Settings, dry_run: bool) -> int:
     return 0
 
 
+def _aliases_sync(settings: Settings) -> int:
+    """Chép bảng bí danh từ comm-radar qua API. Lỗi: giữ bản cũ, mã thoát 1 (systemd báo qua OnFailure)."""
+    if settings.aliases_file is None:
+        log("aliases-sync: chưa có đường dẫn bảng bí danh")
+        return 1
+    try:
+        changed = aliases.sync_table(settings.aliases_url, settings.comm_radar_names_token, settings.aliases_file)
+    except aliases.SyncError as exc:
+        kept = "giữ bản đang có" if settings.aliases_file.is_file() else "chưa có bản nào: alias-guard sẽ chặn gửi model"
+        log(f"aliases-sync: {exc} — {kept}")
+        return 1
+    except OSError as exc:
+        log(f"aliases-sync: không ghi được {settings.aliases_file}: {exc.strerror}")
+        return 1
+    if changed:
+        log(f"aliases-sync: đã cập nhật {settings.aliases_file}")
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="brain-briefing", description=__doc__.split("\n", 1)[0])
     p.add_argument("--env-file", type=Path, help="đọc biến từ file .env (đè biến cùng tên trong môi trường, như systemd)")
@@ -204,6 +224,7 @@ def parser() -> argparse.ArgumentParser:
     ct = sub.add_parser("check-tokens", help="token MCP chỉ đọc + đủ tool")
     ct.add_argument("--expect", action="append", default=[], metavar="SERVER",
                     help="server bắt buộc phải cấu hình (lặp lại được)")
+    sub.add_parser("aliases-sync", help="chép bảng bí danh từ comm-radar (API) về bản riêng của central-brain")
     sub.add_parser("guard", help="canh workspace agent")
     dg = sub.add_parser("digest", help="báo cáo cuối ngày: bộ nhớ/tính cách đã đổi")
     dg.add_argument("--dry-run", action="store_true", help="in ra màn hình, không gửi, không dời mốc")
@@ -234,6 +255,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "phone-serve":
             from . import phone  # thư viện web/iCal chỉ nạp khi chạy dịch vụ này
             return phone.serve(settings)
+        if args.command == "aliases-sync":
+            return _aliases_sync(settings)
         if args.command == "digest":
             return _digest(settings, dry_run=args.dry_run)
         if args.command == "check-tokens":

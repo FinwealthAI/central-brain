@@ -142,7 +142,7 @@ Code và `config/openclaw.json` không chứa tên, máy, IP hay khoá của ai.
 |---|---|---|
 | `.env` | `.env.example` | Token gateway/bot/MCP, khoá Gemini, URL các MCP qua Tailscale, `BRAIN_CONTROL_UI_ORIGIN` (địa chỉ ts.net của máy), `OWNER_TELEGRAM_ID`, nhà đầu tư riêng (`TRADE_DIRECTIVE_*`), sao lưu |
 | `persona/*.md` | `templates/persona/` (`make init` tự chép) | Bạn là ai, giọng trợ lý (`USER.md`, `SOUL.md`…) |
-| `../comm-radar/config/aliases.yaml` | `comm-radar/config/aliases.example.yaml` | Bảng bí danh tên thật (dùng chung với comm-radar), đổi chỗ bằng `BRAIN_ALIASES_FILE` |
+| `data/aliases/aliases.yaml` | (tự tạo) | Bản chép bảng bí danh tên thật: `brain-briefing aliases-sync` (timer 5 phút) lấy từ comm-radar qua `GET /internal/aliases` bằng `COMM_RADAR_NAMES_TOKEN`; central-brain không đọc thẳng file của comm-radar |
 
 Nguồn MCP nào không có (vd THP là hệ riêng của người dùng gốc) thì giữ URL giữ chỗ `http://127.0.0.1:9/mcp`, để trống
 token: bản tin ghi "chưa cấu hình", các nhắc của nguồn đó im lặng (tắt hẳn: `PROACTIVE_DISABLE=thp`).
@@ -150,7 +150,7 @@ token: bản tin ghi "chưa cấu hình", các nhắc của nguồn đó im lặ
 ## Cài lần đầu
 
 Cần: Node **24.22.1+** hoặc **26.12.1+** (có corepack), Python 3.12, git, LM Studio đã tải qwen/qwen4-35b-a3b,
-comm-radar đang chạy (có `config/aliases.yaml`), `age` (sao lưu); tuỳ chọn: khoá Gemini API của project đã bật thanh
+comm-radar đang chạy (có `config/aliases.yaml`, `NAMES_TOKEN` = `COMM_RADAR_NAMES_TOKEN` bên này), `age` (sao lưu); tuỳ chọn: khoá Gemini API của project đã bật thanh
 toán (KHÔNG `/login google`).
 
 ```bash
@@ -182,7 +182,7 @@ khi bật Gemini.
 | Thẻ duyệt | App hiện thẻ khi agent muốn hành động; không thấy thẻ thì gõ `/approve <mã>`. Log: `journalctl -u central-brain-gateway \| grep "alias-guard: \(xin duyệt\|CHẶN\)"` |
 | Sửa quy tắc / nhân cách | sửa `persona/*.md` (guard áp dụng trong vài giây, báo ✓). AGENTS/TOOLS/HEARTBEAT/BOOTSTRAP: agent không sửa được; SOUL/USER/IDENTITY: agent tự cập nhật được, bản chủ sửa ở persona/ đè lên |
 | Tên người lạ (NG-/TC-xxxxx) | comm-radar tự đặt mã; tin gửi chủ tự đổi về tên (alias-guard hỏi `/internal/alias-names` bằng `COMM_RADAR_NAMES_TOKEN`), Gemini chỉ thấy mã. Không cần sửa tay |
-| Thêm bí danh | sửa `../comm-radar/config/aliases.yaml` (alias-guard và comm-radar tự nạp lại); thử: `docker compose exec core comm-radar aliases --test "…"` |
+| Thêm bí danh | sửa `config/aliases.yaml` bên comm-radar (comm-radar nạp lại ngay; central-brain chép về trong 5 phút, hoặc chạy `brain-briefing --env-file .env aliases-sync`); thử: `docker compose exec core comm-radar aliases --test "…"` |
 | Kiểm payload gửi model | HARDENING.md mục 1b → `python3 -I deploy/privacy_audit.py payload.jsonl` |
 | Xem lịch sử bộ nhớ | `git --git-dir=data/workspace.git --work-tree=data/workspace log -p -- main/MEMORY.md main/memory/ MEMORY.md memory/` |
 | Sao lưu ngay | `sudo systemctl start central-brain-backup` |

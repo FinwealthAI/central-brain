@@ -63,7 +63,7 @@
 
   // ------------------------------------------------------------ model: Gemini API (trả phí) + LM Studio cục bộ dự phòng
   // Mọi yêu cầu gửi model đi qua plugin alias-guard (before_model_request): tên thật → bí danh theo
-  // comm-radar/config/aliases.yaml; bảng lỗi → yêu cầu KHÔNG được gửi. Key Gemini phải thuộc project Google Cloud
+  // data/aliases/aliases.yaml (bản chép từ comm-radar qua API, aliases-sync); bảng lỗi → yêu cầu KHÔNG được gửi. Key Gemini phải thuộc project Google Cloud
   // ĐÃ BẬT THANH TOÁN (điều khoản trả phí: không dùng dữ liệu để huấn luyện). Không dùng đăng nhập AI Ultra/khoá miễn phí.
   models: {
     catalogRefresh: { enabled: false },

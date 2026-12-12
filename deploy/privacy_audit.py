@@ -1,7 +1,7 @@
 """Quét payload alias-guard đã ghi (CENTRAL_BRAIN_PAYLOAD_AUDIT) xem còn lọt danh tính không — chạy trước khi bật Gemini
 và sau mỗi lần sửa persona / bảng bí danh / nguồn MCP.
 
-  python3 -I deploy/privacy_audit.py PAYLOAD.jsonl [--aliases comm-radar/config/aliases.yaml] [--words thêm.txt]
+  python3 -I deploy/privacy_audit.py PAYLOAD.jsonl [--aliases data/aliases/aliases.yaml] [--words thêm.txt]
 
 Tìm: mọi tên trong bảng bí danh (cột names), tên tài khoản và tên máy này (alias-guard che thành owner/host), SĐT,
 email, số dài sau từ khoá CCCD/STK, và từ trong --words (mỗi dòng một tên — người thân, khách… CHƯA có trong bảng). In đoạn ngữ cảnh quanh chỗ lọt. Mã thoát 1 nếu có lọt.
@@ -61,7 +61,7 @@ def context(text: str, start: int, end: int, width: int = 50) -> str:
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     ap.add_argument("payload", type=Path)
-    ap.add_argument("--aliases", type=Path, default=ROOT.parent / "comm-radar" / "config" / "aliases.yaml")
+    ap.add_argument("--aliases", type=Path, default=ROOT / "data" / "aliases" / "aliases.yaml")
     ap.add_argument("--words", type=Path)
     ap.add_argument("--max-show", type=int, default=5)
     args = ap.parse_args(argv)

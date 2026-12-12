@@ -28,7 +28,7 @@ Dữ liệu tới Gemini đã qua HAI lớp:
    số giấy tờ/số tài khoản bằng bí danh và LLM CỤC BỘ dò tên còn sót (`comm-radar/core/comm_radar/pseudonym.py`,
    chưa dò xong → không trả bản gốc). THP giữ nguyên (chủ chấp nhận: số liệu theo thời điểm).
 2. **alias-guard** (`plugins/alias-guard`, hook `before_model_request`): thay tên thật → bí danh trong TOÀN BỘ yêu cầu
-   (câu chủ gõ, lịch sử, persona, MEMORY.md, kết quả tool, nén hội thoại) theo bảng `comm-radar/config/aliases.yaml`.
+   (câu chủ gõ, lịch sử, persona, MEMORY.md, kết quả tool, nén hội thoại) theo bảng bí danh (bản chép `data/aliases/aliases.yaml`, lấy từ comm-radar qua API).
    Bảng thiếu/lỗi → hook ném lỗi → OpenClaw KHÔNG gửi. Trả lời chủ (App): hook `message_sending` đổi bí danh → tên.
    Cùng hook che **tên tài khoản Linux và tên máy** (OpenClaw tự chèn đường dẫn `/home/<tài khoản>/…`, `host=…` vào
    system prompt) thành `owner`/`host`; hook `before_tool_call` đổi `/home/owner` về đường dẫn thật khi model gọi

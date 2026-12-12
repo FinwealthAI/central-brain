@@ -105,7 +105,8 @@ def test_settings_defaults():
 
 def test_settings_aliases_file_same_in_every_run_path():
     base = {"CENTRAL_BRAIN_DIR": "/srv/brain"}
-    assert str(Settings.from_env(base).aliases_file) == "/srv/comm-radar/config/aliases.yaml"
+    # mặc định: bản chép riêng của central-brain (aliases-sync lấy qua API), không trỏ vào file của comm-radar
+    assert str(Settings.from_env(base).aliases_file) == "/srv/brain/data/aliases/aliases.yaml"
     # chạy tay: chỉ có .env → BRAIN_ALIASES_FILE
     assert str(Settings.from_env({**base, "BRAIN_ALIASES_FILE": "/etc/a.yaml"}).aliases_file) == "/etc/a.yaml"
     # systemd: CENTRAL_BRAIN_ALIASES (install-units.sh chép từ BRAIN_ALIASES_FILE) thắng

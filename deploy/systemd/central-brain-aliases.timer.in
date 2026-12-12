@@ -1,0 +1,12 @@
+# Mỗi 5 phút: chép bảng bí danh từ comm-radar (sửa config/aliases.yaml bên comm-radar thì tối đa 5 phút sau central-brain thấy).
+[Unit]
+Description=central-brain: chép bảng bí danh từ comm-radar
+
+[Timer]
+OnBootSec=1min
+OnCalendar=*:0/5
+AccuracySec=30s
+Unit=central-brain-aliases.service
+
+[Install]
+WantedBy=timers.target

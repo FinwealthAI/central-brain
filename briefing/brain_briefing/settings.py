@@ -49,7 +49,9 @@ class Settings:
     guard_dir: Path
     sources: Path
     timezone: str
-    aliases_file: Path | None = None  # bảng bí danh dùng chung (comm-radar/config/aliases.yaml)
+    aliases_file: Path | None = None  # bản chép bảng bí danh của central-brain (lấy từ comm-radar qua API)
+    aliases_url: str = "http://127.0.0.1:8710/internal/aliases"
+    comm_radar_names_token: str = ""  # = NAMES_TOKEN bên comm-radar (alias-names + aliases)
     gateway_url: str = "ws://127.0.0.1:18789"
     gateway_token: str = ""
     briefing_session_key: str = "agent:main:main"
@@ -82,9 +84,11 @@ class Settings:
             sources=path("BRIEFING_SOURCES", base / "briefing" / "sources.toml"),
             timezone=env.get("BRIEFING_TZ", "").strip() or "Asia/Ho_Chi_Minh",
             # systemd đặt CENTRAL_BRAIN_ALIASES (từ BRAIN_ALIASES_FILE trong .env); chạy tay chỉ có .env → đọc thẳng
-            # BRAIN_ALIASES_FILE, để mọi đường chạy dùng cùng một bảng
-            aliases_file=path("CENTRAL_BRAIN_ALIASES",
-                              path("BRAIN_ALIASES_FILE", base.parent / "comm-radar" / "config" / "aliases.yaml")),
+            # BRAIN_ALIASES_FILE, để mọi đường chạy dùng cùng một bảng. Mặc định: bản chép riêng trong data/ (aliases-sync
+            # lấy từ comm-radar qua API) — không trỏ vào file của comm-radar.
+            aliases_file=path("CENTRAL_BRAIN_ALIASES", path("BRAIN_ALIASES_FILE", data / "aliases" / "aliases.yaml")),
+            aliases_url=env.get("COMM_RADAR_ALIASES_URL", "").strip() or "http://127.0.0.1:8710/internal/aliases",
+            comm_radar_names_token=env.get("COMM_RADAR_NAMES_TOKEN", "").strip(),
             gateway_url=env.get("OPENCLAW_GATEWAY_URL", "").strip() or "ws://127.0.0.1:18789",
             gateway_token=env.get("OPENCLAW_GATEWAY_TOKEN", "").strip(),
             briefing_session_key=env.get("BRIEFING_SESSION_KEY", "").strip() or "agent:main:main",

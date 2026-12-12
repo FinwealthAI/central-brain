@@ -147,9 +147,9 @@ test("plugin: before_tool_call trả đường dẫn thật; không đổi → u
   }
 });
 
-test("aliasesPath: systemd → .env (chạy tay) → mặc định cạnh central-brain", () => {
+test("aliasesPath: systemd → .env (chạy tay) → mặc định là bản chép trong data/ của central-brain", () => {
   const dir = "/srv/x/central-brain/plugins/alias-guard";
   assert.equal(aliasesPath({ CENTRAL_BRAIN_ALIASES: "/a.yaml", BRAIN_ALIASES_FILE: "/b.yaml" }, dir), "/a.yaml");
   assert.equal(aliasesPath({ BRAIN_ALIASES_FILE: " /b.yaml " }, dir), "/b.yaml");
-  assert.equal(aliasesPath({ CENTRAL_BRAIN_ALIASES: "  " }, dir), "/srv/x/comm-radar/config/aliases.yaml");
+  assert.equal(aliasesPath({ CENTRAL_BRAIN_ALIASES: "  " }, dir), "/srv/x/central-brain/data/aliases/aliases.yaml");
 });

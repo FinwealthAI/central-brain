@@ -7,7 +7,7 @@ Repo này CÔNG KHAI. Dữ liệu thật (bộ nhớ agent, persona, bản tin) 
 KHÔNG đọc, ghi, sao chép hay truy vấn:
 
 - `data/`, `persona/`, `restore-*/`, `.env`, workspace và thư mục trạng thái của OpenClaw trên máy chủ
-- file nhật ký payload / taint của alias-guard, bảng bí danh thật (`comm-radar/config/aliases.yaml`)
+- file nhật ký payload / taint của alias-guard, bảng bí danh thật (`comm-radar/config/aliases.yaml` và bản chép `central-brain/data/aliases/`)
 - bản sao lưu (`*.age`, `*.gpg`, thư mục `BACKUP_DIR`)
 
 Không dùng đường vòng (script, gọi hàm của app trên dữ liệu thật, đổi tên đường dẫn, wildcard).

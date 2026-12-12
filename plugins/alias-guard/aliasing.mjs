@@ -1,4 +1,4 @@
-// Thay tên thật ↔ bí danh theo bảng dùng chung (comm-radar/config/aliases.yaml).
+// Thay tên thật ↔ bí danh theo bảng bí danh (bản chép của central-brain, lấy từ comm-radar qua API: brain-briefing aliases-sync).
 // CÙNG quy tắc với comm-radar/core/comm_radar/pseudonym.py (lớp 1 + 2); test chung ca: aliasing.test.mjs.
 //   toAliases(text):  tên thật/SĐT/email/số giấy tờ/số tài khoản → bí danh, nhãn   (trước khi gửi Gemini)
 //   toNames(text):    bí danh trong bảng → tên hiển thị                              (trước khi gửi Telegram cho chủ)
@@ -127,12 +127,13 @@ export class Aliaser {
 
 // Bảng tự nạp lại khi file đổi. File thiếu hoặc lỗi → ném lỗi: before_model_request thất bại = KHÔNG gửi (fail closed).
 // Đường dẫn bảng bí danh: systemd đặt CENTRAL_BRAIN_ALIASES (install-units.sh lấy từ BRAIN_ALIASES_FILE trong .env).
-// Chạy tay (gỡ lỗi) chỉ có .env → đọc BRAIN_ALIASES_FILE; không có cả hai → ../comm-radar/config/aliases.yaml cạnh
-// thư mục central-brain, như settings.py và install-units.sh. Thiếu file vẫn ném lỗi ở TableFile.get() (không gửi).
+// Chạy tay (gỡ lỗi) chỉ có .env → đọc BRAIN_ALIASES_FILE; không có cả hai → data/aliases/aliases.yaml của central-brain
+// (bản chép qua API), như settings.py và install-units.sh. Không đọc file của comm-radar. Thiếu file vẫn ném lỗi ở
+// TableFile.get() (không gửi).
 export function aliasesPath(env = process.env, pluginDir = path.dirname(fileURLToPath(import.meta.url))) {
   const set = (k) => String(env[k] || "").trim();
   return set("CENTRAL_BRAIN_ALIASES") || set("BRAIN_ALIASES_FILE")
-    || path.resolve(pluginDir, "..", "..", "..", "comm-radar", "config", "aliases.yaml");
+    || path.resolve(pluginDir, "..", "..", "data", "aliases", "aliases.yaml");
 }
 
 export class TableFile {
