@@ -12,26 +12,26 @@
        {
         "category": "Ăn uống",
         "limit": 8000000,
-        "over": false,
-        "spent": 5000000
+        "over": true,
+        "spent": 9600000
        },
        {
         "category": "Mua sắm",
         "limit": 3000000,
-        "over": true,
-        "spent": 3600000
+        "over": false,
+        "spent": 1600000
        },
        {
         "category": "Đi lại",
         "limit": 2000000,
         "over": false,
-        "spent": 1200000
+        "spent": 1700000
        },
        {
         "category": "Y tế",
         "limit": 2000000,
         "over": false,
-        "spent": 1900000
+        "spent": 1500000
        }
       ],
       "month": "2026-12"
@@ -47,7 +47,7 @@
      "result": {
       "cards": [
        {
-        "balance": 5400000,
+        "balance": 9300000,
         "limit": 50000000,
         "name": "Thẻ Ví Dụ Visa",
         "statement_due": "2026-12-17"
@@ -68,16 +68,7 @@
    "params": {},
    "responses": [
     {
-     "result": {
-      "debts": [
-       {
-        "monthly": 5000000,
-        "name": "Vay mua xe (giả)",
-        "next_due": "2026-12-25",
-        "remaining": 120000000
-       }
-      ]
-     }
+     "error": "dịch vụ tạm bận (lỗi giả để thử nhánh lỗi)"
     }
    ],
    "write": false
@@ -91,7 +82,7 @@
       "month": "2026-12",
       "net_worth_change": 3000000,
       "note": "số giả",
-      "spent": 18000000
+      "spent": 15900000
      }
     }
    ],
@@ -140,7 +131,7 @@
      "result": {
       "items": [
        {
-        "amount": 8600000,
+        "amount": 4900000,
         "due": "2026-12-17",
         "name": "Thẻ tín dụng Ví Dụ Visa"
        },

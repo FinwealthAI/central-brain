@@ -19,7 +19,7 @@
           "platform": "zalo",
           "waiting": [
            {
-            "text": "Em xem giúp chị lệnh DDD nhé",
+            "text": "Em xem giúp chị lịch họp chiều nay nhé",
             "time": "2026-12-14 09:05"
            }
           ]
@@ -73,28 +73,6 @@
        "whatsapp": "ok",
        "zalo": "ok"
       }
-     }
-    }
-   ],
-   "write": false
-  },
-  "list_broker_events": {
-   "params": {
-    "days": 3,
-    "kind": ""
-   },
-   "responses": [
-    {
-     "result": {
-      "events": [
-       {
-        "detail": "CTCK Ví Dụ báo đã phân bổ cổ phiếu thưởng CCC vào tài khoản",
-        "effective_date": "2026-12-13",
-        "kind": "share_allocation",
-        "record_date": "2026-11-24",
-        "symbol": "CCC"
-       }
-      ]
      }
     }
    ],
@@ -190,31 +168,6 @@
    ],
    "write": false
   },
-  "list_trade_directives": {
-   "params": {
-    "hours": 24
-   },
-   "responses": [
-    {
-     "result": {
-      "directives": [
-       {
-        "action": "buy",
-        "amount": "20 triệu",
-        "chat": "Nhóm đầu tư",
-        "id": "d-1",
-        "portfolio": "msup",
-        "price": 25000,
-        "quote": "Mua DDD giá 25 nhé em",
-        "symbol": "DDD",
-        "time": "2026-12-14 08:40"
-       }
-      ]
-     }
-    }
-   ],
-   "write": false
-  },
   "search_recent_discussions": {
    "params": {
     "chat_name": "",
@@ -233,7 +186,7 @@
         "chat": "Bảo hiểm Ví Dụ",
         "platform": "gmail",
         "sender": "KH-C",
-        "text": "Hồ sơ bồi thường số BT-0001 đã được duyệt chi trả 2.900.000 đồng.",
+        "text": "Hồ sơ bồi thường số BT-0001 đã được duyệt chi trả 1.500.000 đồng.",
         "time": "2026-12-13 16:05"
        },
        {
@@ -252,22 +205,6 @@
      },
      "result": {
       "messages": []
-     }
-    },
-    {
-     "match": {
-      "chat_name": "Nhóm chứng từ"
-     },
-     "result": {
-      "messages": [
-       {
-        "chat": "Nhóm chứng từ",
-        "platform": "viber",
-        "sender": "TÔI",
-        "text": "Nhờ soạn chứng từ rút tiền cổ tức AAA giúp mình",
-        "time": "2026-12-14 10:15"
-       }
-      ]
      }
     },
     {

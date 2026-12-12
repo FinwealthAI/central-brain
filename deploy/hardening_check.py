@@ -133,13 +133,6 @@ def load_env(rep: Report) -> dict[str, str]:
     for old, new in RENAMED_ENV.items():
         rep.check(not env.get(old, "").strip(), f".env không còn tên cũ {old}",
                   f".env còn {old}: đổi thành {new} (gateway chỉ đọc tên mới)")
-    # THP đã nối (hệ môi giới của người dùng gốc) mà thiếu tên nhà đầu tư / chat chứng từ: hai loại nhắc chủ động đang tắt
-    # lặng lẽ. Không tính là lỗi (người khác có thể cố ý không dùng), chỉ in ra để thấy.
-    if env.get("THP_MCP_TOKEN", "").strip():
-        if not env.get("TRADE_DIRECTIVE_INVESTOR", "").strip():
-            rep.skip("THP đã cấu hình nhưng TRADE_DIRECTIVE_INVESTOR trống: nhắc 08:00 \"chưa gửi bản tin sáng\" đang tắt")
-        if not env.get("PROACTIVE_CASH_CHATS", "").strip():
-            rep.skip("THP đã cấu hình nhưng PROACTIVE_CASH_CHATS trống: nhắc 12:00 \"rút tiền cổ tức\" đang tắt")
     gemini = env.get("BRAIN_GEMINI_KEY", "")
     if gemini:
         rep.check(bool(GEMINI_KEY.fullmatch(gemini)), "BRAIN_GEMINI_KEY đúng dạng khoá Gemini API",
@@ -454,7 +447,7 @@ def check_sources_match(rep: Report, cfg: Any, sources_path: Path = ROOT / "brie
 
 
 def check_resolved_urls(rep: Report, env: dict[str, str], url_vars: set[str] | None = None) -> None:
-    keys = (url_vars or set()) | {"WALLET_MCP_URL", "HEALTH_MCP_URL", "THP_MCP_URL"}
+    keys = (url_vars or set()) | {"WALLET_MCP_URL", "HEALTH_MCP_URL"}
     keys |= {k for k in env if k.endswith("_MCP_URL")}
     for key in sorted(keys):
         url = env.get(key, "")
@@ -683,7 +676,7 @@ def check_runtime(rep: Report, env: dict[str, str]) -> None:
         text = dropin.read_text(encoding="utf-8")
         nets = [ipaddress.ip_network(tok) for ln in text.splitlines() if ln.startswith("IPAddressAllow=")
                 for tok in ln.split("=", 1)[1].split() if tok != "localhost"]
-        hosts = [h.strip() for h in (env.get("EGRESS_HOSTS") or "finwealth.vn").split(",") if h.strip()]
+        hosts = [h.strip() for h in (env.get("EGRESS_HOSTS") or "").split(",") if h.strip()]
         if env.get("BRAIN_GEMINI_KEY"):
             hosts.append(GEMINI_HOST)
         for host in hosts:

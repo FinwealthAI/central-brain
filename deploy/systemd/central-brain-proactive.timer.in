@@ -1,4 +1,4 @@
-# Mỗi 5 phút: code kiểm tra điều kiện nhắc chủ động (sắp đến hạn, trùng lịch, ngày đặc biệt, tiền về THP lúc 15:00).
+# Mỗi 5 phút: code kiểm tra điều kiện nhắc chủ động (sắp đến hạn, trùng lịch, ngày đặc biệt, tin chưa trả lời, việc tồn 21:00).
 [Unit]
 Description=central-brain: nhắc chủ động
 

@@ -1,5 +1,5 @@
 """Server MCP GIẢ dựng từ fixture JSON (scripts/sample_data.py tạo) — để chạy bản tin, nhắc chủ động, check-tokens
-mà không cần comm-radar / ví / Health / THP thật.
+mà không cần comm-radar / ví / Health thật.
 
 Mỗi file <server>.json: {"tools": {"<tool>": {"params": {...}, "write": bool, "responses": [...]}}}
   params     tham số tool nhận, giá trị là mặc định (quyết định kiểu); tham số lạ bị bỏ qua

@@ -150,7 +150,7 @@ async def collect(servers: dict[str, sources.Server], now: datetime, state: Stat
 
 
 def enabled(rules: list[Rule], env: dict[str, str] | os._Environ[str]) -> list[Rule]:
-    """PROACTIVE_DISABLE="unanswered,thp" — tắt theo loại nhắc hoặc theo nguồn (tên server)."""
+    """PROACTIVE_DISABLE="unanswered,phone" — tắt theo loại nhắc hoặc theo nguồn (tên server)."""
     off = {x.strip() for x in (env.get("PROACTIVE_DISABLE") or "").split(",") if x.strip()}
     return [r for r in rules if r.kind not in off and r.source not in off]
 

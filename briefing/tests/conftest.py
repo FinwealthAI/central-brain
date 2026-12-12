@@ -1,12 +1,5 @@
 from __future__ import annotations
 
-import os
-
-# Cấu hình riêng mẫu cho test: tên nhà đầu tư (rules/msup.py) và chat xử lý chứng từ (rules/thp.py). Không đặt thì
-# các loại nhắc này tắt (test_unconfigured_personal_rules_are_off).
-os.environ.setdefault("TRADE_DIRECTIVE_INVESTOR", "Ms Lan")
-os.environ.setdefault("PROACTIVE_CASH_CHATS", "zalo:Hà,viber:Nhóm chứng từ")
-
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -41,14 +34,6 @@ def radar_server() -> MCPServer:
     @mcp.tool(annotations=READ_ONLY)
     def search_recent_discussions(query: str = "") -> dict:
         return {"messages": []}
-
-    @mcp.tool(annotations=READ_ONLY)
-    def list_broker_events(days: int = 3) -> dict:
-        return {"events": []}
-
-    @mcp.tool(annotations=READ_ONLY)
-    def list_trade_directives(hours: int = 24) -> dict:
-        return {"directives": []}
 
     @mcp.tool(annotations=READ_ONLY)
     def get_contact_activity(hours: int = 12) -> dict:
@@ -102,9 +87,9 @@ token_env = "RADAR_TOKEN"
 url_env = "PF_URL"
 token_env = "PF_TOKEN"
 
-[servers.finwealth]
-url = "https://finwealth.example/mcp"
-token_env = "FW_TOKEN"
+[servers.ngoai]
+url = "https://dich-vu-ngoai.example/mcp"
+token_env = "EXT_TOKEN"
 
 [[morning]]
 title = "Việc đến hạn"
@@ -128,9 +113,9 @@ server = "private-finance"
 tool = "get_upcoming"
 
 [[morning]]
-title = "Danh mục"
-server = "finwealth"
-tool = "get_portfolio_overview"
+title = "Dịch vụ ngoài"
+server = "ngoai"
+tool = "get_overview"
 
 [[weekly]]
 title = "Việc còn mở"

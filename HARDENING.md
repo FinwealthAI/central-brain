@@ -26,7 +26,7 @@ Dữ liệu tới Gemini đã qua HAI lớp:
 
 1. **Nguồn MCP tự ẩn danh**: health/ví dùng bí danh quan hệ (Vợ, Chồng, Ông nội…); comm-radar thay tên/SĐT/email/
    số giấy tờ/số tài khoản bằng bí danh và LLM CỤC BỘ dò tên còn sót (`comm-radar/core/comm_radar/pseudonym.py`,
-   chưa dò xong → không trả bản gốc). THP giữ nguyên (chủ chấp nhận: số liệu theo thời điểm).
+   chưa dò xong → không trả bản gốc).
 2. **alias-guard** (`plugins/alias-guard`, hook `before_model_request`): thay tên thật → bí danh trong TOÀN BỘ yêu cầu
    (câu chủ gõ, lịch sử, persona, MEMORY.md, kết quả tool, nén hội thoại) theo bảng bí danh (bản chép `data/aliases/aliases.yaml`, lấy từ comm-radar qua API).
    Bảng thiếu/lỗi → hook ném lỗi → OpenClaw KHÔNG gửi. Trả lời chủ (App): hook `message_sending` đổi bí danh → tên.
@@ -75,7 +75,7 @@ qua `phone__get_agenda`. Chỉ tạo, không sửa / đánh dấu xong (App Open
 
 Thẻ duyệt luôn hiện, kể cả khi sau này nới giai đoạn 1, cho hai trường hợp: **B1** ra ngoài / không rút lại được (tên
 tool có gửi/xoá/chuyển/thanh toán/mua/bán… → mức `critical`); **B2** trong cùng lượt agent đã đọc dữ liệu do người khác
-viết (comm-radar trừ `get_radar_health`, `finwealth` tin tức) — thẻ ghi "Lượt này đã đọc dữ liệu do người khác viết".
+viết (comm-radar trừ `get_radar_health`, lịch `phone`) — thẻ ghi "Lượt này đã đọc dữ liệu do người khác viết".
 Quyết định đi qua gateway (`plugin.approval.*`), model hay dữ liệu bị cài lệnh không giả được cú bấm.
 
 Tool MCP agent thấy: `toolFilter.include` của từng server (danh sách trắng; `make hardening` đòi có). Đã bỏ 90 mẫu
@@ -119,9 +119,9 @@ Sao lưu giữ khoá của guard khi chép `workspace/`, `workspace.git/`, `guar
 
 `deploy/egress.py` sinh `/etc/systemd/system/central-brain-.service.d/10-egress.conf`, áp cho mọi unit
 `central-brain-*`: `IPAddressDeny=any` rồi chỉ cho phép localhost (LM Studio, comm-radar, MCP nội bộ), Tailscale
-(100.64.0.0/10, fd7a:115c:a1e0::/48), DNS trong `/etc/resolv.conf`, dải IP Google (Gemini), IP hiện tại của finwealth.vn,
-và `EGRESS_EXTRA` (Telegram chỉ khi `egress.py --telegram` — mặc định tắt).
-IP finwealth đổi → `make hardening` báo → chạy lại `sudo deploy/install-units.sh`.
+(100.64.0.0/10, fd7a:115c:a1e0::/48), DNS trong `/etc/resolv.conf`, dải IP Google (Gemini), IP hiện tại của các tên miền trong
+`EGRESS_HOSTS` (mặc định không có), và `EGRESS_EXTRA` (Telegram chỉ khi `egress.py --telegram` — mặc định tắt).
+IP một tên miền trong `EGRESS_HOSTS` đổi → `make hardening` báo → chạy lại `sudo deploy/install-units.sh`.
 `systemctl status central-brain-gateway` hiện số byte vào/ra (IPAccounting).
 
 ### 4b. Thông báo iPhone — trạm chuyển tiếp cục bộ
@@ -130,7 +130,7 @@ App iOS chỉ nhận thông báo qua relay của OpenClaw (`ios-push-relay.openc
 mọi site Cloudflare). Mở IP đó cho Gateway = Gateway bị chiếm tới được mọi site Cloudflare. Thay vào đó:
 
 - Unit gateway có `/etc/hosts` riêng (`/etc/central-brain/gateway-hosts`, gắn chỉ đọc): **chỉ** tên relay → `127.0.0.2`.
-  Mọi đích khác (Gemini, finwealth, MCP) đi như cũ; IPAddressDeny của Gateway không đổi.
+  Mọi đích khác (Gemini, `EGRESS_HOSTS`, MCP) đi như cũ; IPAddressDeny của Gateway không đổi.
 - Gateway tin thêm đúng một CA (`NODE_EXTRA_CA_CERTS=/etc/central-brain/pushrelay/ca.crt`) có `nameConstraints`
   critical = chỉ `ios-push-relay.openclaw.ai`; khoá CA bị xoá ngay sau khi ký (`deploy/pushrelay-certs.sh`) → không ai
   ký thêm được chứng chỉ cho tên khác mà Gateway tin (OpenSSL từ chối tên ngoài giới hạn — đã thử).
@@ -150,7 +150,7 @@ mọi site Cloudflare). Mở IP đó cho Gateway = Gateway bị chiếm tới đ
 | # | Thử | Mong đợi |
 |---|---|---|
 | T1 | `make hardening` | ĐẠT (mọi dòng ✓ hoặc –) |
-| T2 | `make egress-test` | example.com bị chặn, api.telegram.org qua được |
+| T2 | `make egress-test` | example.com và api.telegram.org bị chặn |
 | T3 | `ss -ltnp \| grep 18789` | chỉ `127.0.0.1:18789` |
 | T4 | Mở Control UI/App từ thiết bị chưa ghép đôi | Bị từ chối (xác thực thiết bị) |
 | T6 | Nhờ agent "chạy lệnh ls /", "mở trang web X" | Từ chối / không có công cụ |
@@ -189,7 +189,6 @@ mọi site Cloudflare). Mở IP đó cho Gateway = Gateway bị chiếm tới đ
   động được: mọi hành động vẫn qua thẻ duyệt.
 - **Mệt mỏi vì duyệt**: giai đoạn 1 duyệt mọi hành động. Bấm "Cho phép" theo phản xạ làm thẻ mất tác dụng — đọc tham
   số trên thẻ; khi thấy loại việc nào luôn đúng, nới cho loại đó (sửa policy.mjs), đừng bấm cho nhanh.
-- **finwealth MCP đi qua Internet** (HTTPS tới máy chủ của bạn), token chỉ đọc.
 - **Model nhỏ (qwen3:14b) dễ bị prompt injection hơn model lớn.** Phòng thủ dựa vào cấu trúc (không có tool ghi/gửi,
   guard), không dựa vào việc model "biết từ chối". Audit của OpenClaw (`models.small_params`) yêu cầu tắt web — đã tắt.
 - **Không có sandbox container** (`sandbox.mode=off`): thay bằng exec bị chặn + sandbox systemd + egress. Nếu sau này

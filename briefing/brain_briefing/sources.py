@@ -49,11 +49,8 @@ def _str(raw: Mapping[str, Any], key: str, where: str) -> str:
 
 
 # Biến đã đổi tên: tên mới → tên cũ còn nhận trong một phiên bản (kèm cảnh báo).
-# - FINWEALTH_MCP_TOKEN ở ví là token MCP của ví, ở đây từng là token finwealth.vn: đặt chung một file env là dễ gửi
-#   nhầm token ví ra ngoài.
 # - PRIVATE_FINANCE_* → WALLET_*: dự án ví đổi tên private_finance → home-wallet.
 RENAMED_ENV = {
-    "FINWEALTH_VN_MCP_TOKEN": "FINWEALTH_MCP_TOKEN",
     "WALLET_MCP_URL": "PRIVATE_FINANCE_MCP_URL",
     "WALLET_MCP_TOKEN": "PRIVATE_FINANCE_MCP_TOKEN",
     "WALLET_WRITE_MCP_TOKEN": "PRIVATE_FINANCE_WRITE_MCP_TOKEN",

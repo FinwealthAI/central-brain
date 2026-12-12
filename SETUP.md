@@ -3,7 +3,7 @@
 Đi từ lúc clone code đến lúc chạy được, kèm cách nối với 3 dự án còn lại. Cài cả hệ 4 dự án theo đúng thứ tự thì xem
 [docs/SYSTEM.md](docs/SYSTEM.md). Các bước kiểm an toàn chi tiết nằm ở [HARDENING.md](HARDENING.md).
 
-central-brain đứng **cuối** chuỗi: nó đọc comm-radar, ví (home-wallet), health_finwealth và finwealth.vn qua MCP. Nên
+central-brain đứng **cuối** chuỗi: nó đọc comm-radar, ví (home-wallet) và health_finwealth qua MCP. Nên
 cài các dự án kia trước để có token dán vào đây. Thiếu dự án nào thì nguồn đó báo "chưa cấu hình", phần còn lại vẫn chạy.
 
 ## 0. Cần gì
@@ -47,13 +47,10 @@ Mỗi dòng trong `.env.example` có chú thích ngay phía trên. Chú thích l
 | `BRAIN_BOT_TOKEN`, `OWNER_TELEGRAM_ID` | bot riêng (khác Radar Bot) và user id của bạn | @BotFather, @userinfobot |
 | `COMM_RADAR_MCP_TOKEN` | = `MCP_READ_TOKEN` | comm-radar `.env` |
 | `COMM_RADAR_NAMES_TOKEN` | = `NAMES_TOKEN` | comm-radar `.env` |
-| `FINWEALTH_VN_MCP_TOKEN` | token `fwmcp_…` của tài khoản bạn | finwealth.vn (tuỳ chọn) |
 | `WALLET_MCP_URL`, `WALLET_MCP_TOKEN` | URL MCP ví và token **chỉ đọc** | home-wallet, xem mục 6 |
 | `WALLET_WRITE_MCP_TOKEN` | token ghi của ví | home-wallet, xem mục 6 |
 | `HEALTH_MCP_URL`, `HEALTH_MCP_TOKEN` | URL MCP health và = `MCP_READ_TOKEN` | health_finwealth `mcp/.env` |
 | `HEALTH_WRITE_MCP_TOKEN` | = `MCP_AUTH_TOKEN` | health_finwealth `mcp/.env` |
-| `THP_*` | hệ riêng của người dùng gốc, không có thì để nguyên giữ chỗ | |
-| `TRADE_DIRECTIVE_*`, `PROACTIVE_CASH_CHATS` | để trống nếu không dùng | |
 | `BRIEFING_LLM_*`, `BRIEFING_MODEL` | địa chỉ LM Studio hoặc Ollama trên máy | |
 | `BACKUP_DIR`, `BACKUP_AGE_RECIPIENT` | thư mục sao lưu và khoá công khai `age1…` | `age-keygen` |
 

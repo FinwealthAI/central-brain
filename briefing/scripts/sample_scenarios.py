@@ -8,11 +8,11 @@ ra file để so hai bản mã (vd origin/main và nhánh đang làm). Không g�
 --data: thư mục dữ liệu mẫu; được CHÉP sang thư mục tạm trước khi chạy (kịch bản ghi trạng thái nhắc chủ động).
 
 Kịch bản (mỗi kịch bản một file trong --out):
-  settings.json     nạp Settings + sources.toml từ các biến thể .env (bí danh, token finwealth tên mới/cũ)
+  settings.json     nạp Settings + sources.toml từ các biến thể .env (bí danh, token ví tên mới/cũ)
   write_tools.json  tool ghi được mở: write_tools trong sources.toml, toolFilter.include trong openclaw.json (cần node)
   briefing.txt      bản tin sáng / tổng kết tuần dựng KHÔNG LLM: kết quả từng bước sources.toml, đã đổi bí danh → tên
   check_tokens.txt  brain-briefing check-tokens trên các server giả
-  proactive_list.txt  `proactive --list` với / không cấu hình riêng (TRADE_DIRECTIVE_INVESTOR, PROACTIVE_CASH_CHATS)
+  proactive_list.txt  `proactive --list` với / không tắt bớt (PROACTIVE_DISABLE)
   proactive_run.json  các lượt nhắc chủ động ở thời điểm cố định: tin gửi, tool đã gọi, trạng thái cuối
   stores.json       kho phone (phone.sqlite) và hàng đợi lời nhắc (remind.sqlite)
 """
@@ -36,7 +36,7 @@ from zoneinfo import ZoneInfo
 HERE = Path(__file__).resolve().parent
 TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 FAKE_BASE_DIR = "/srv/cb/central-brain"  # CENTRAL_BRAIN_DIR giả: đường dẫn mặc định của bảng bí danh dựa vào đây
-OLD_TOKEN = "fake-old-name-" + "o" * 32  # giá trị đặt ở tên cũ FINWEALTH_MCP_TOKEN
+OLD_TOKEN = "fake-old-name-" + "o" * 32  # giá trị đặt ở tên cũ PRIVATE_FINANCE_MCP_TOKEN
 
 
 @contextlib.contextmanager
@@ -97,12 +97,12 @@ class Runner:
     # ------------------------------------------------------------------ biến thể .env
     def env_variants(self) -> dict[str, dict[str, str]]:
         b = self.base_env
-        no_fw = {k: v for k, v in b.items() if k != "FINWEALTH_VN_MCP_TOKEN"}
+        no_w = {k: v for k, v in b.items() if k != "WALLET_MCP_TOKEN"}
         return {
             "mau": b,
-            "finwealth_chi_ten_cu": no_fw | {"FINWEALTH_MCP_TOKEN": OLD_TOKEN},
-            "finwealth_ca_hai_ten": b | {"FINWEALTH_MCP_TOKEN": OLD_TOKEN},
-            "finwealth_khong_dat": no_fw,
+            "vi_chi_ten_cu": no_w | {"PRIVATE_FINANCE_MCP_TOKEN": OLD_TOKEN},
+            "vi_ca_hai_ten": b | {"PRIVATE_FINANCE_MCP_TOKEN": OLD_TOKEN},
+            "vi_khong_dat": no_w,
             "bi_danh_systemd_va_env": b | {"CENTRAL_BRAIN_ALIASES": str(self.data / "aliases-systemd.yaml")},
             "bi_danh_khong_dat": {k: v for k, v in b.items() if k != "BRAIN_ALIASES_FILE"},
         }
@@ -111,19 +111,19 @@ class Runner:
         from brain_briefing import sources
         from brain_briefing.settings import Settings
 
-        token_names = {self.base_env["FINWEALTH_VN_MCP_TOKEN"]: "giá trị FINWEALTH_VN_MCP_TOKEN",
-                       OLD_TOKEN: "giá trị FINWEALTH_MCP_TOKEN (tên cũ)", "": "(trống)"}
+        token_names = {self.base_env["WALLET_MCP_TOKEN"]: "giá trị WALLET_MCP_TOKEN",
+                       OLD_TOKEN: "giá trị PRIVATE_FINANCE_MCP_TOKEN (tên cũ)", "": "(trống)"}
         result = {}
         for name, env in self.env_variants().items():
             s = Settings.from_env(env)
             err = io.StringIO()
             with contextlib.redirect_stderr(err):
                 servers, _ = sources.load(self.repo / "briefing" / "sources.toml", env)
-            fw = servers["finwealth"]
+            fw = servers["private-finance"]
             result[name] = {
                 "aliases_file": str(s.aliases_file),
-                "finwealth_configured": fw.configured,
-                "finwealth_token": token_names.get(fw.token, "khác"),
+                "wallet_configured": fw.configured,
+                "wallet_token": token_names.get(fw.token, "khác"),
                 "configured_servers": sorted(n for n, sv in servers.items() if sv.configured),
                 "stderr": err.getvalue().strip(),
             }
@@ -157,7 +157,7 @@ class Runner:
 
         parts = []
         variants = {"mau+CENTRAL_BRAIN_ALIASES": self.base_env | {"CENTRAL_BRAIN_ALIASES": str(self.data / "aliases.yaml")},
-                    "finwealth_chi_ten_cu": self.env_variants()["finwealth_chi_ten_cu"]
+                    "vi_chi_ten_cu": self.env_variants()["vi_chi_ten_cu"]
                     | {"CENTRAL_BRAIN_ALIASES": str(self.data / "aliases.yaml")}}
         for vname, env in variants.items():
             settings = Settings.from_env(env)
@@ -198,9 +198,7 @@ class Runner:
     # ------------------------------------------------------------------ nhắc chủ động
     def proactive_envs(self) -> dict[str, dict[str, str]]:
         b = self.base_env | {"CENTRAL_BRAIN_ALIASES": str(self.data / "aliases.yaml")}
-        return {"cau_hinh_rieng": b,
-                "khong_cau_hinh_rieng": {k: v for k, v in b.items()
-                                         if k not in ("TRADE_DIRECTIVE_INVESTOR", "PROACTIVE_CASH_CHATS")}}
+        return {"mac_dinh": b, "tat_bot": b | {"PROACTIVE_DISABLE": "unanswered,phone"}}
 
     def proactive_list(self) -> None:
         parts = []
@@ -222,11 +220,7 @@ class Runner:
     def times(self) -> dict[str, list[datetime]]:
         d = self.base_date
         at = lambda off, h, m=0: datetime.combine(d + timedelta(days=off), time(h, m), tzinfo=TZ)  # noqa: E731
-        first = d.replace(day=1)
-        while first.weekday() >= 5:
-            first += timedelta(days=1)
         return {
-            "dau_thang": [datetime.combine(first, time(8, 45), tzinfo=TZ)],
             "ngay_goc": [at(0, 9, 30), at(0, 12, 15), at(0, 15, 20), at(0, 16, 30), at(0, 21, 10), at(0, 22, 30),
                          at(1, 7, 5)],
         }

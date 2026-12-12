@@ -37,7 +37,6 @@ export const NODE_SELF_WRITE_COMMANDS = new Set(["reminders.add", "calendar.add"
 export const TAINT_SOURCES = {
   "comm-radar": { tools: null, except: new Set(["get_radar_health"]) },
   phone: { tools: new Set(["get_agenda"]) }, // lời mời lịch do người lạ gửi được
-  finwealth: { tools: new Set(["get_market_news", "get_finwealth_briefs"]) },
 };
 
 const READ_MCP = /^(get|list|search|find|read|fetch|check|show|view|count|describe|query)(_|$)/i;

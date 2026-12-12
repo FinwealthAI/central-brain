@@ -2,7 +2,7 @@
 
 central-brain không có DB lớn: nó đọc các dự án con qua MCP. Dữ liệu mẫu vì vậy gồm:
   mcp/<server>.json      kết quả giả của từng tool MCP mà bản tin, nhắc chủ động và check-tokens gọi
-                         (comm-radar, private-finance, health, thp, finwealth, phone và các server *-write).
+                         (comm-radar, private-finance, health, phone và các server *-write).
                          scripts/fake_mcp.py dựng server MCP giả từ các file này (trong tiến trình hoặc HTTP 127.0.0.1).
   phone/phone.sqlite     kho của dịch vụ phone (bảng snapshot, health, meta — giống phone.Store): lịch, lời nhắc, sức khoẻ
   phone/remind.sqlite    hàng đợi lời nhắc comm-radar → iPhone (bảng remind, meta — giống remind.Queue)
@@ -35,26 +35,21 @@ from zoneinfo import ZoneInfo
 TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 BASE_DATE = date(2026, 12, 14)  # thứ Hai
 SEED = 20261214
-INVESTOR = "Trần Thị B"            # TRADE_DIRECTIVE_INVESTOR trong sample.env
-CASH_CHATS = "zalo:Lê Văn C,viber:Nhóm chứng từ"  # PROACTIVE_CASH_CHATS trong sample.env
+CONTACT = "Trần Thị B"  # người liên hệ theo dõi bên comm-radar (tin chưa trả lời)
 
 # token giả (đủ dài cho các kiểm tra độ dài); mỗi server một token để thấy token nào đi tới đâu
 TOKENS = {
     "COMM_RADAR_MCP_TOKEN": "fake-radar-" + "r" * 32,
-    "FINWEALTH_VN_MCP_TOKEN": "fake-finwealth-" + "f" * 32,
     "WALLET_MCP_TOKEN": "fake-wallet-read-" + "w" * 32,
     "WALLET_WRITE_MCP_TOKEN": "fake-wallet-write-" + "x" * 32,
     "HEALTH_MCP_TOKEN": "fake-health-read-" + "h" * 32,
     "HEALTH_WRITE_MCP_TOKEN": "fake-health-write-" + "y" * 32,
-    "THP_MCP_TOKEN": "fake-thp-read-" + "t" * 32,
-    "THP_WRITE_MCP_TOKEN": "fake-thp-write-" + "z" * 32,
     "PHONE_MCP_TOKEN": "fake-phone-read-" + "p" * 32,
     "PHONE_INGEST_TOKEN": "fake-phone-ingest-" + "i" * 32,
     "OPENCLAW_GATEWAY_TOKEN": "fake-gateway-" + "g" * 40,
 }
 # cổng của server MCP giả khi chạy HTTP (comm-radar và phone cố định trong sources.toml)
-PORTS = {"comm-radar": 8710, "phone": 8720, "private-finance": 18790, "health": 18765, "thp": 18770,
-         "thp-write": 18771}
+PORTS = {"comm-radar": 8710, "phone": 8720, "private-finance": 18790, "health": 18765}
 
 
 class Clock:
@@ -158,9 +153,7 @@ def agenda_result(c: Clock) -> dict:
 def fixtures(base: date = BASE_DATE) -> dict[str, dict]:
     c = Clock(base)
     rng = random.Random(SEED)
-    quote_amt = money(rng, 20_000_000, 80_000_000, 10_000_000)
     claim_amt = money(rng, 1_000_000, 5_000_000)
-    aaa, bbb = money(rng, 5_000_000, 20_000_000), money(rng, 1_000_000, 5_000_000)
 
     active = [
         {"id": 201, "title": "Gửi báo giá bảo hiểm sức khoẻ cho KH-A", "kind": "request", "requester": "KH-A",
@@ -199,66 +192,14 @@ def fixtures(base: date = BASE_DATE) -> dict[str, dict]:
                  "text": "Cho hỏi hồ sơ bồi thường BT-0001 đã được duyệt chưa?"},
             ]}},
             {"match": {"query": "claim"}, "result": {"messages": []}},
-            {"match": {"chat_name": "Nhóm chứng từ"}, "result": {"messages": [
-                {"time": c.at(0, 10, 15), "platform": "viber", "chat": "Nhóm chứng từ", "sender": "TÔI",
-                 "text": "Nhờ soạn chứng từ rút tiền cổ tức AAA giúp mình"},
-            ]}},
             {"result": {"messages": []}}),
-        "list_broker_events": ro({"kind": "", "days": 3}, {"result": {"events": [
-            {"symbol": "CCC", "kind": "share_allocation", "effective_date": c.d(-1), "record_date": c.d(-20),
-             "detail": "CTCK Ví Dụ báo đã phân bổ cổ phiếu thưởng CCC vào tài khoản"},
-        ]}}),
-        "list_trade_directives": ro({"hours": 24}, {"result": {"directives": [
-            {"id": "d-1", "symbol": "DDD", "price": 25000, "amount": f"{quote_amt // 1_000_000} triệu",
-             "action": "buy", "portfolio": "msup", "time": c.at(0, 8, 40), "chat": "Nhóm đầu tư",
-             "quote": "Mua DDD giá 25 nhé em"},
-        ]}}),
         "get_contact_activity": ro({"hours": 12}, {"result": {"contacts": [
-            {"name": INVESTOR, "my_first_today": None, "chats": [
-                {"platform": "zalo", "chat": INVESTOR, "chat_type": "direct",
-                 "waiting": [{"time": c.at(0, 9, 5), "text": "Em xem giúp chị lệnh DDD nhé"}]},
+            {"name": CONTACT, "my_first_today": None, "chats": [
+                {"platform": "zalo", "chat": CONTACT, "chat_type": "direct",
+                 "waiting": [{"time": c.at(0, 9, 5), "text": "Em xem giúp chị lịch họp chiều nay nhé"}]},
             ]},
         ]}}),
     }
-
-    portfolio = {
-        "data_date": c.d(0), "generated_at": c.iso(0, 7), "stale": False,
-        "cash_in": {
-            "today": [{"code": "AAA", "kind": "cash", "accounts": 3, "receive": vnd(aaa), "recorded": False},
-                      {"code": "BBB", "kind": "cash", "accounts": 1, "receive": vnd(bbb), "recorded": True}],
-            "unrecorded": [{"code": "EEE", "pay": c.d(-3), "record_issue": "lệch 1 TK"}],
-        },
-        "receive_pending": [{"symbol": "CCC", "ex_date": c.d(-21), "qty": 1500, "accounts": ["TK-01", "TK-02"]}],
-        "trading_calendar": {"years": [base.year], "non_trading_days": [f"{base.year}-01-01", f"{base.year}-09-02"]},
-        "daily_report": {"date": c.d(-3)},
-        "monthly_fees": [{"month": f"{(base.replace(day=1) - timedelta(days=1)):%Y-%m}",
-                          "month_label": f"{(base.replace(day=1) - timedelta(days=1)):%m/%Y}",
-                          "problems": ["chưa nhập lãi margin TK-02"]}],
-        "actions": [{"title": "Xác nhận ngày về CP thưởng CCC", "due": c.d(1)}],
-        "events": [{"date": c.d(2), "title": "GDKHQ FFF cổ tức 10%"}],
-        "price_watch": {"near_orders": [{"portfolio": "THP", "symbol": "GGG", "side": "Mua", "price": 31200,
-                                         "guide": 31000}], "plan_dividends_urgent": []},
-    }
-    thp = {
-        "get_portfolio_assistant": ro({"days": 7}, {"result": portfolio}),
-        "get_price_watch": ro({}, {"result": {
-            "data_date": c.d(0), "trigger": "auto:09:15", "stale": False, "as_of_label": "phiên sáng",
-            "updated_at": c.iso(0, 9, 15),
-            "near_orders": [
-                {"portfolio": "THP", "side": "Mua", "symbol": "GGG", "price": 31200, "guide": 31000, "near": True,
-                 "gap_label": "còn 0,6%", "size": "2.000 CP", "account": "TK-01"},
-                {"portfolio": "msup", "side": "Mua", "symbol": "DDD", "price": 24900, "guide": 25000, "met": True,
-                 "size": f"{quote_amt // 1_000_000} triệu", "account": "TK-03"},
-                {"portfolio": "THP", "side": "Bán", "symbol": "HHH", "price": 18000, "guide": 18000, "met": True},
-            ]}}),
-        "get_ownership": ro({}, {"result": {"holdings": [{"symbol": "CCC", "pct": 5.2}]}}),
-        "get_thp_status": ro({}, {"result": {"ok": True, "data_date": c.d(0)}}),
-    }
-    thp_write = {name: wr() for name in (
-        "set_receive_date", "record_monthly_fees", "run_daily_report", "run_msup_report", "run_msup_plan_image",
-        "add_plan_order", "cancel_plan_order", "confirm_plan_order_done")}
-    thp_write |= {name: ro({}, {"result": {"items": []}}) for name in (
-        "get_receive_pending", "get_job_status", "get_plan", "list_inbox_files")}
 
     upcoming_health = {
         "days": 14,
@@ -299,8 +240,7 @@ def fixtures(base: date = BASE_DATE) -> dict[str, dict]:
         "get_budgets": ro({}, {"result": {"month": f"{base:%Y-%m}", "budgets": [
             {"category": cat, "limit": lim, "spent": (spent := money(rng, lim // 2, lim + lim // 4)),
              "over": spent > lim} for cat, lim in budgets]}}),
-        "get_debts": ro({}, {"result": {"debts": [{"name": "Vay mua xe (giả)", "remaining": 120_000_000,
-                                                   "monthly": 5_000_000, "next_due": c.d(11)}]}}),
+        "get_debts": ro({}, {"error": "dịch vụ tạm bận (lỗi giả để thử nhánh lỗi)"}),
         "get_goals": ro({}, {"result": {"goals": [{"name": "Quỹ học cho Bé An", "target": 300_000_000,
                                                    "saved": 90_000_000}]}}),
         "get_insurance": ro({}, {"result": {"policies": [
@@ -312,16 +252,11 @@ def fixtures(base: date = BASE_DATE) -> dict[str, dict]:
         "propose_card_statement", "propose_insurance_value", "propose_insurance_claim", "propose_goal_entry",
         "propose_goal_breakdown", "confirm_proposal", "discard_proposal")}}
 
-    finwealth = {
-        "get_portfolio_health": ro({}, {"result": {"score": 72, "risk": "trung bình", "note": "số giả"}}),
-        "get_market_evaluation": ro({"trend_days": 5}, {"error": "dịch vụ tạm bận (lỗi giả để thử nhánh lỗi)"}),
-        "get_portfolio_overview": ro({}, {"result": {"positions": [{"symbol": "DDD", "qty": 1000}]}}),
-    }
     phone = {"get_agenda": ro({"days": 7}, {"result": agenda_result(c)})}
 
     servers = {
-        "comm-radar": radar, "thp": thp, "thp-write": thp_write, "health": health, "health-write": health_write,
-        "private-finance": wallet, "private-finance-write": wallet_write, "finwealth": finwealth, "phone": phone,
+        "comm-radar": radar, "health": health, "health-write": health_write,
+        "private-finance": wallet, "private-finance-write": wallet_write, "phone": phone,
     }
     return {name: {"server": name, "base_date": base.isoformat(), "fake": True, "tools": tools}
             for name, tools in servers.items()}
@@ -404,7 +339,7 @@ def write_state(path: Path, base: date = BASE_DATE) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     state = {"day": c.d(-1), "count": 2, "batch_day": c.d(-1), "held": [], "batch": [],
              "sent": {"deadline:203:" + c.at(-1, 17): c.d(-1), f"special:{c.d(-5)}:sinh nhat ban": c.d(-8)},
-             "marks": {"leftover": c.d(-1), "thp": c.d(-3)}}
+             "marks": {"leftover": c.d(-1)}}
     path.write_text(json.dumps(state, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
@@ -436,12 +371,8 @@ def env_text(out: Path) -> str:
         "BRAIN_CONTROL_UI_ORIGIN=https://may-mau.tailnet-mau.ts.net",
         f"WALLET_MCP_URL=http://127.0.0.1:{PORTS['private-finance']}/mcp",
         f"HEALTH_MCP_URL=http://127.0.0.1:{PORTS['health']}/mcp",
-        f"THP_MCP_URL=http://127.0.0.1:{PORTS['thp']}/mcp",
-        f"THP_WRITE_MCP_URL=http://127.0.0.1:{PORTS['thp-write']}/mcp",
         f"PHONE_DB={out / 'phone' / 'phone.sqlite'}",
         f"CENTRAL_BRAIN_NOTIFY_DIR={out / 'notify'}",
-        f"TRADE_DIRECTIVE_INVESTOR={INVESTOR}",
-        f"PROACTIVE_CASH_CHATS={CASH_CHATS}",
         "BRIEFING_TZ=Asia/Ho_Chi_Minh",
         "OPENCLAW_GATEWAY_URL=ws://127.0.0.1:18789",
     ]

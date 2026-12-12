@@ -1,7 +1,7 @@
-// File đính kèm trong chat (CSV/XLSX khớp lệnh, sổ lệnh…) chứa số tài khoản: CHỈ LLM nội bộ được đọc nội dung.
+// File đính kèm trong chat (CSV/XLSX sao kê, bảng kê…) có thể chứa số tài khoản: CHỈ LLM nội bộ được đọc nội dung.
 //   - Lượt có file (prompt chứa khối <file …>…</file> OpenClaw rút từ file) → chạy bằng model nội bộ, KHÔNG dự phòng cloud.
 //   - Mọi yêu cầu gửi model cloud: thay nội dung mọi khối <file> (kể cả trong lịch sử các lượt sau) bằng một dòng ghi chú,
-//     giữ tên file để agent vẫn gọi được tool THP theo tên; rồi che mọi chuỗi dạng số TK (lớp chặn cuối).
+//     giữ tên file để agent vẫn gọi được tool theo tên file; rồi che mọi chuỗi dạng số TK (lớp chặn cuối).
 // Khối <file> do OpenClaw dựng (src/media/file-context.ts): nội dung đã thoát "</file>" nên regex không bị cắt sớm.
 
 export const LOCAL_MODEL = process.env.CENTRAL_BRAIN_FILE_MODEL || "lmstudio/qwen/qwen4-35b-a3b";
@@ -12,7 +12,7 @@ const FILE_OPEN = /<file\b[^>]*\bname="/;
 // Số TK chứng khoán: 3 số + 1 chữ + 6 số (011C000001), có thể kèm đuôi tiểu khoản -01
 const ACCOUNT = /(?<![A-Za-z0-9])\d{3}[A-Za-z]\d{6}(?:-\d+)?(?![A-Za-z0-9])/g;
 export const FILE_NOTE =
-  "[Nội dung file chỉ LLM nội bộ đọc, đã ẩn với model này. Dùng đúng tên file khi gọi tool THP (list_inbox_files).]";
+  "[Nội dung file chỉ LLM nội bộ đọc, đã ẩn với model này. Dùng đúng tên file khi gọi tool cần file.]";
 
 export function isLocalProvider(provider) {
   return LOCAL_PROVIDERS.has(String(provider || "").toLowerCase());

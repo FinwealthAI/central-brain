@@ -6,7 +6,7 @@ set -euo pipefail
 . "$(dirname "$0")/_env.sh"
 
 JOB_ID="5e260a2a-5887-42f7-9b1a-21b81abce736"
-TOOLS="health__get_upcoming_health,comm-radar__list_tasks,comm-radar__get_pending_requests,thp__get_portfolio_assistant,private-finance__get_upcoming,private-finance__get_credit_cards,phone__get_agenda"
+TOOLS="health__get_upcoming_health,comm-radar__list_tasks,comm-radar__get_pending_requests,private-finance__get_upcoming,private-finance__get_credit_cards,phone__get_agenda"
 
 oc_dir="$(env_get BRAIN_OPENCLAW_DIR "$ROOT/vendor/openclaw")"
 [ -f "$oc_dir/openclaw.mjs" ] || die "không thấy $oc_dir/openclaw.mjs"

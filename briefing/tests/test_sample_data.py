@@ -36,8 +36,6 @@ def sample(tmp_path_factory) -> Path:
 def sample_env(sample, monkeypatch) -> dict[str, str]:
     env = parse_env_file(sample / "sample.env")[0] | {"CENTRAL_BRAIN_DIR": str(sample / "brain"),
                                                        "BRIEFING_SOURCES": str(ROOT / "sources.toml")}
-    for key in ("TRADE_DIRECTIVE_INVESTOR", "PROACTIVE_CASH_CHATS"):
-        monkeypatch.setenv(key, env[key])
     return env
 
 
@@ -94,7 +92,7 @@ def test_briefing_steps_run_against_fake_servers(sample_env):
     for kind in ("morning", "weekly"):
         out = anyio.run(lambda: mcpcall.run_steps(servers, briefs[kind], connect=connect))
         failed = {o.step.tool: o.error for o in out if not o.ok}
-        assert set(failed) <= {"get_market_evaluation"}, failed  # lỗi giả có chủ ý để thử nhánh lỗi
+        assert set(failed) <= {"get_debts"}, failed  # lỗi giả có chủ ý để thử nhánh lỗi
 
 
 def test_proactive_round_at_fixed_time(sample_env, tmp_path):
@@ -111,8 +109,7 @@ def test_proactive_round_at_fixed_time(sample_env, tmp_path):
     n = anyio.run(lambda: proactive.run(servers, settings, now, proactive.Policy(), lambda t: t, connect=connect,
                                         send=send))
     titles = {t for t, _ in sent}
-    assert n == len(sent) and {"⏰ Việc sắp tới hạn", "⚠️ Trùng lịch", "📈 Canh giá: lệnh MUA",
-                                "📦 THP: CP phân bổ về TK"} <= titles
+    assert n == len(sent) and {"⏰ Việc sắp tới hạn", "⚠️ Trùng lịch", "💬 Tin chưa trả lời"} <= titles
     assert all(not mcpcall.WRITE_NAME.match(tool) for _, tool, _ in log)  # nhắc chủ động không gọi tool ghi
 
 
@@ -126,5 +123,5 @@ def test_check_tokens_read_servers_pass(sample_env, monkeypatch):
     with redirect_stdout(out):
         anyio.run(cli._check_tokens, Settings.from_env(sample_env), ["comm-radar"])
     lines = out.getvalue().splitlines()
-    for name in ("comm-radar", "finwealth", "private-finance", "health", "thp", "phone"):
+    for name in ("comm-radar", "private-finance", "health", "phone"):
         assert any(line.startswith(f"✓ {name}:") for line in lines), (name, lines)

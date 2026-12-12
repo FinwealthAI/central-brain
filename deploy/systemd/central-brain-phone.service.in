@@ -17,7 +17,7 @@ WorkingDirectory=@DIR@
 EnvironmentFile=@DIR@/.env
 Environment=CENTRAL_BRAIN_DIR=@DIR@
 # dịch vụ nhận dữ liệu từ ngoài: không giữ các khoá nó không dùng
-UnsetEnvironment=BRAIN_GEMINI_KEY COMM_RADAR_MCP_TOKEN FINWEALTH_MCP_TOKEN FINWEALTH_VN_MCP_TOKEN WALLET_MCP_TOKEN PRIVATE_FINANCE_MCP_TOKEN HEALTH_MCP_TOKEN THP_MCP_TOKEN
+UnsetEnvironment=BRAIN_GEMINI_KEY COMM_RADAR_MCP_TOKEN FINWEALTH_MCP_TOKEN WALLET_MCP_TOKEN PRIVATE_FINANCE_MCP_TOKEN HEALTH_MCP_TOKEN
 ExecStart=@DIR@/briefing/.venv/bin/python -I -m brain_briefing phone-serve
 Restart=on-failure
 RestartSec=15

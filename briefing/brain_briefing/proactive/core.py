@@ -26,7 +26,7 @@ URGENT_TITLE = "🔔 Nhắc chủ động"  # tiêu đề dự phòng: mục cũ
 BATCH_TITLE = "🌙 Tin tối"
 OWNER = "TÔI"  # comm-radar ghi người gửi là chủ nhân bằng chữ này (pseudonym.ME)
 # tên trường cũ của State (trước khi có `marks`) → loại nhắc
-LEGACY_MARKS = {"thp_day": "thp", "noon_day": "cash_noon", "evening_day": "leftover", "receive_at": "receive"}
+LEGACY_MARKS = {"evening_day": "leftover"}
 
 
 def log(msg: str) -> None:
@@ -146,23 +146,6 @@ def _iso_day(text: Any) -> date | None:
 
 def _in(now: datetime, window: tuple[time, time]) -> bool:
     return window[0] <= now.time() < window[1]
-
-
-def trading_day(day: date, thp: dict | None) -> bool:
-    """Ngày giao dịch: T2–T6 trừ ngày nghỉ trong `trading_calendar` của THP (get_portfolio_assistant). THP không trả
-    lịch / lịch không phủ năm đó → coi mọi ngày T2–T6 là ngày giao dịch."""
-    if day.weekday() >= 5:
-        return False
-    cal = (thp or {}).get("trading_calendar")
-    if not isinstance(cal, dict) or day.year not in (cal.get("years") or []):
-        return True
-    return day.isoformat() not in set(cal.get("non_trading_days") or [])
-
-
-def first_trading_day_of_month(day: date, thp: dict | None) -> bool:
-    if not trading_day(day, thp):
-        return False
-    return not any(trading_day(day.replace(day=d), thp) for d in range(1, day.day))
 
 
 # ------------------------------------------------------------------ chính sách gửi

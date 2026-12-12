@@ -57,7 +57,7 @@ gemini_flag=()
 if [ -n "$(env_get BRAIN_GEMINI_KEY)" ]; then gemini_flag=(--gemini); else echo "! Chưa có BRAIN_GEMINI_KEY: không mở mạng tới Gemini"; fi
 
 # biến đã đổi tên: gateway (openclaw.json) chỉ đọc tên mới, bản tin còn nhận tên cũ kèm cảnh báo
-for pair in FINWEALTH_MCP_TOKEN:FINWEALTH_VN_MCP_TOKEN PRIVATE_FINANCE_MCP_URL:WALLET_MCP_URL \
+for pair in PRIVATE_FINANCE_MCP_URL:WALLET_MCP_URL \
             PRIVATE_FINANCE_MCP_TOKEN:WALLET_MCP_TOKEN PRIVATE_FINANCE_WRITE_MCP_TOKEN:WALLET_WRITE_MCP_TOKEN; do
   old="${pair%%:*}" new="${pair#*:}"
   if [ -n "$(env_get "$old")" ] && [ -z "$(env_get "$new")" ]; then
@@ -120,7 +120,7 @@ done
 
 dropin=/etc/systemd/system/central-brain-.service.d
 mkdir -p "$dropin"
-python3 -I "$ROOT/deploy/egress.py" --hosts "$(env_get EGRESS_HOSTS finwealth.vn)" --extra "$(env_get EGRESS_EXTRA)" "${gemini_flag[@]}" \
+python3 -I "$ROOT/deploy/egress.py" --hosts "$(env_get EGRESS_HOSTS)" --extra "$(env_get EGRESS_EXTRA)" "${gemini_flag[@]}" \
   >"$dropin/10-egress.conf.new"
 mv "$dropin/10-egress.conf.new" "$dropin/10-egress.conf"
 chmod 644 "$dropin/10-egress.conf"

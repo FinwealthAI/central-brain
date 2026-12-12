@@ -20,7 +20,7 @@ trap 'rm -rf "$prompt_file" "$work"' EXIT
   cat <<EOF
 Bạn là người kiểm định code độc lập (code reviewer) cho dự án central-brain: trợ lý riêng cho MỘT người, chạy OpenClaw
 (self-hosted, build từ mã nguồn) khoá chặt — chỉ LLM cục bộ (Ollama), nói chuyện qua một Telegram bot với đúng một user id,
-đọc dữ liệu qua các MCP CHỈ ĐỌC (comm-radar, finwealth, ví cá nhân, sức khoẻ). Bản tin định kỳ do script Python gọi tool cố
+đọc dữ liệu qua các MCP CHỈ ĐỌC (comm-radar, ví cá nhân, sức khoẻ). Bản tin định kỳ do script Python gọi tool cố
 định rồi LLM cục bộ tóm tắt. guard chống đầu độc bộ nhớ/sửa nhân cách. systemd sandbox + giới hạn IP ra. Chạy trên PC cá nhân.
 Ưu tiên lớn nhất của chủ: dữ liệu không rời máy ngoài các điểm đã liệt kê; agent không bị dữ liệu bên ngoài điều khiển.
 

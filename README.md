@@ -18,11 +18,8 @@ Không có `BRAIN_GEMINI_KEY` thì chạy hoàn toàn bằng LM Studio.
 | Nguồn | Địa chỉ | Dữ liệu |
 |---|---|---|
 | comm-radar | 127.0.0.1:8710/mcp | việc người khác giao qua Telegram/WhatsApp/Zalo |
-| finwealth | https://finwealth.vn/api/mcp/ | bản tin, thị trường, danh mục |
 | private-finance | Tailscale :8082/mcp | ví cá nhân (repo home-wallet): sắp đến hạn, thẻ, ngân sách, nợ, mục tiêu |
 | health | Tailscale :8765/mcp | hồ sơ sức khoẻ gia đình (ẩn danh) |
-| thp | Tailscale :8770/mcp (máy chủ chạy THP) | Trợ lý danh mục: việc cần xử lý với khách, sự kiện, sở hữu ≥ 5% |
-| thp-write | Tailscale :8771/mcp (máy chủ chạy THP) | GHI vào THP qua dashboard: ngày CP về, phí lưu ký / lãi margin, chạy báo cáo — thẻ duyệt mỗi lần |
 | health-write | cùng URL với health | GHI hồ sơ sức khoẻ: dinh dưỡng, nhập phiếu — thẻ duyệt mỗi lần (không ghi bảo hiểm) |
 | private-finance-write | cùng URL với private-finance | GHI sổ ví: đề xuất giao dịch/thẻ/bảo hiểm (giá trị, hồ sơ bồi thường)/mục tiêu rồi xác nhận — thẻ duyệt mỗi lần |
 
@@ -30,8 +27,8 @@ Quy ước MCP nội bộ: mỗi server có **token đầy đủ** (cho chủ d�
 central-brain). Giai đoạn 1 (12/2026): central-brain vẫn dùng token chỉ đọc; agent thấy tool nào là do
 `toolFilter.include` (danh sách trắng) trong `config/openclaw.json`. Mở một tool ghi = thêm vào `toolFilter.include`
 + đổi sang token có quyền ghi; mỗi lần gọi vẫn qua thẻ duyệt. `make tokens` từ chối token thấy tool ghi, trừ
-tool khai báo tường minh trong `write_tools` của server đó ở `briefing/sources.toml` (hiện `thp-write`,
-`health-write`, `private-finance-write`; hai server sau dùng chung URL với server đọc, chỉ khác token
+tool khai báo tường minh trong `write_tools` của server đó ở `briefing/sources.toml` (hiện
+`health-write`, `private-finance-write`; hai server này dùng chung URL với server đọc, chỉ khác token
 `HEALTH_WRITE_MCP_TOKEN` / `WALLET_WRITE_MCP_TOKEN`);
 `hardening_check` đòi mọi tool ghi trong `toolFilter.include` đều đã khai báo ở đó.
 
@@ -40,28 +37,9 @@ Repo ví đổi tên `private_finance` → `home-wallet`, nên biến của nó 
 `install-units.sh` dừng nếu `.env` còn tên cũ mà thiếu tên mới). Tên server MCP `private-finance` /
 `private-finance-write` giữ nguyên, vì agent, skill và alias-guard gọi tool theo tiền tố `private-finance__`.
 
-Bật MCP ghi THP: trên máy chủ THP đặt `THP_MCP_WRITE_TOKEN`, `DASHBOARD_SERVICE_TOKEN` (khác nhau, `openssl rand -hex 32`),
-`THP_MCP_DASHBOARD_URL`, `THP_MCP_WRITE_BIND` vào `.env` của THP → `./scripts/dashboard.sh restart` →
-`docker compose --profile mcp up -d --build thp_mcp_write`. Ở đây: thêm `THP_WRITE_MCP_URL` / `THP_WRITE_MCP_TOKEN` vào
-`.env` TRƯỚC, rồi mới thêm vào `config/openclaw.json` (Gateway tự nạp lại file; thiếu biến thì lần khởi động sau lỗi):
-```json5
-      // THP GHI (thp/thp_mcp/write.py): mỗi lần gọi tool ghi alias-guard hiện thẻ duyệt
-      "thp-write": {
-        url: "${THP_WRITE_MCP_URL}",
-        transport: "streamable-http",
-        headers: { Authorization: "Bearer ${THP_WRITE_MCP_TOKEN}" },
-        requestTimeoutMs: 30000,
-        toolFilter: { include: ["get_receive_pending", "set_receive_date", "record_monthly_fees", "run_daily_report",
-                                "get_job_status", "get_plan", "add_plan_order", "cancel_plan_order",
-                                "confirm_plan_order_done", "list_inbox_files", "run_msup_report", "run_msup_plan_image"] },
-      },
-```
-Kế hoạch chỉ đạo (THP và nhà đầu tư riêng, tham số `portfolio`) sửa từng lệnh: thêm / bỏ / đã đạt. File giao dịch, khớp lệnh
-gửi kèm ngay trong chat App: lượt có file (khối `<file>` OpenClaw rút từ file) chạy bằng LLM nội bộ, không dự phòng cloud
-(alias-guard `before_model_resolve`, `attachments.mjs`); mọi yêu cầu gửi model cloud bị ẩn nội dung khối `<file>` (kể cả
-trong lịch sử) và che chuỗi dạng số TK. `thp_mcp_write` đọc bản Gateway lưu (`data/workspace{,/main}/media/inbound`,
-gắn chỉ đọc) theo tên file, đẩy vào hộp thư THP rồi chạy `run_daily_report(trade_file=…)` / `run_msup_report(…)`.
-Sau đó `make check && make tokens && sudo systemctl restart central-brain-gateway && make hardening`.
+File gửi kèm trong chat App (sao kê, bảng kê…): lượt có file (khối `<file>` OpenClaw rút từ file) chạy bằng LLM nội bộ,
+không dự phòng cloud (alias-guard `before_model_resolve`, `attachments.mjs`); mọi yêu cầu gửi model cloud bị ẩn nội dung
+khối `<file>` (kể cả trong lịch sử) và che chuỗi dạng số tài khoản.
 
 **Hai tầng duyệt, khác nhau:** comm-radar duyệt *việc có thật không* (`candidate → open`, chưa thực thi gì);
 central-brain duyệt *từng hành động với thông số cụ thể* (thẻ trên App). Nhận/bỏ việc chỉ làm ở comm-radar.
@@ -72,34 +50,16 @@ chặn. **Báo cáo cuối ngày 21:00** (`brain-briefing digest`): bộ nhớ /
 ⚠ cho những lần ghi ngay sau khi agent đọc dữ liệu người khác.
 
 **Nhắc chủ động** (`brain-briefing proactive`, timer 5 phút, code thuần không LLM, chỉ gọi tool MCP CHỈ ĐỌC). Danh mục
-loại nhắc xếp theo dự án con (`briefing/brain_briefing/proactive/rules/`: `personal.py` comm-radar + phone, `thp.py`,
-`msup.py`); xem bảng đang chạy: `briefing/.venv/bin/python -m brain_briefing proactive --list`. Tắt bớt:
-`PROACTIVE_DISABLE=unanswered,thp` (theo loại hoặc theo nguồn). Bước đọc trùng giữa các loại chỉ gọi MCP một lần; một
+loại nhắc xếp theo dự án con (`briefing/brain_briefing/proactive/rules/`: `personal.py` comm-radar + phone, `contacts.py`
+comm-radar); xem bảng đang chạy: `briefing/.venv/bin/python -m brain_briefing proactive --list`. Tắt bớt:
+`PROACTIVE_DISABLE=unanswered,phone` (theo loại hoặc theo nguồn). Bước đọc trùng giữa các loại chỉ gọi MCP một lần; một
 loại lỗi không làm hỏng loại khác. Mỗi loại nhắc có tiêu đề riêng (cột "tiêu đề" của `--list`): tin gấp tách theo
 tiêu đề, thông báo iPhone = tiêu đề + các từ đầu của tin. Thêm loại / dự án con mới (kèm tiêu đề mới): hướng dẫn ở đầu
 `proactive/__init__.py`.
 - Việc & lịch: việc comm-radar có hạn trong 5 giờ tới; hai lịch trùng giờ (nhắc đừng nhận thêm lịch vào khung đó).
-- THP: 12:00 ngày thường tiền cổ tức về hôm nay mà chưa thấy nhắn soạn chứng từ rút trong các chat xử lý
-  chứng từ đặt ở `PROACTIVE_CASH_CHATS` (vd `zalo:Lan,viber:Nhóm chứng từ`; để trống thì tắt nhắc này; chat phải bật
-  "Ra MCP" trong comm-radar); 15:00 tiền/CP cổ tức THP về hôm nay hoặc đã
-  về mà DB chưa ghi; **16:00 ngày giao dịch chưa chạy báo cáo THP hôm nay** (`daily_report.date` của bản dữ liệu Trợ
-  lý); **ngày giao dịch đầu tiên của tháng (từ 08:30) tháng trước chưa nhập đủ lãi margin / phí lưu ký** (`monthly_fees`,
-  cùng quy tắc mục Việc cần làm trên dashboard). Ngày giao dịch theo `trading_calendar` (ngày nghỉ Finwealth) của THP.
-- CP cổ tức / thưởng / quyền mua đã phân bổ về TK (comm-radar `list_broker_events`: LLM trên máy đọc thư CTCK, không
-  theo người gửi / tiêu đề) khớp lô THP đang chờ ngày về (`receive_pending`, mã + ĐKCC) → hỏi chủ; chủ nhắn lại thì agent
-  ghi qua MCP ghi THP (`thp-write__set_receive_date`, thẻ duyệt). Hỏi THP tối đa mỗi giờ.
-- Canh giá THP (ngày thường 09:00–15:00, đọc `thp.get_price_watch` mỗi lượt): sau lượt canh giá tự động (5 phút sau mỗi
-  lần Finwealth chụp giá: 09:35 … 14:35, chỉ khi kế hoạch còn lệnh đang bật) hoặc sau chạy báo cáo / kế hoạch, lệnh MUA
-  của kế hoạch THP / nhà đầu tư riêng đã ĐẠT hoặc sắp chạm giá chỉ đạo (≤ 2%) → báo; mỗi lệnh một lần mỗi ngày, sắp chạm → đạt
-  thì báo lại; bỏ lượt bấm tay trên dashboard. Lượt chạy sau 15:00 (vd mốc 15:20 của THP) không nhắc — chủ chọn vậy.
-- Nhà đầu tư riêng (tên đặt ở `TRADE_DIRECTIVE_INVESTOR` trong .env, giống comm-radar): chỉ đạo MUA (comm-radar `list_trade_directives`: LLM trên máy đọc tin của người gửi khai báo trong
-  `radar.yaml` `msup_directive_senders`, kiểm mã + giá có trong tin) → hỏi chủ kèm câu lệnh soạn sẵn ("Thêm vào kế hoạch
-  <tên>: mua X giá Y giá trị Z, rồi chạy lại kế hoạch <tên>"). Không tự mở lượt agent (nội dung do người khác
-  viết): chủ nhắn thì agent gọi `add_plan_order` / `run_msup_plan_image` (thẻ duyệt từng bước); tool chạy kế hoạch chờ
-  xong rồi trả các dòng "MUA ĐẠT / MUA sắp chạm" để agent báo luôn. **08:00 ngày giao dịch chưa gửi bản tin sáng** (hôm
-  nay chưa có tin nào của chủ trong các chat có nhà đầu tư đó) và **nhà đầu tư nhắn quá 10 phút chưa trả lời** trong cùng chat
-  (kể cả nhóm; comm-radar `get_contact_activity`, chỉ đếm giờ, người theo dõi khai báo `watched_contacts` trong
-  `radar.yaml`, mặc định = người gửi chỉ đạo). Bộ nhắc chạy mỗi 5 phút nên tin chờ được báo sau 10–15 phút.
+- Tin chưa trả lời: người liên hệ theo dõi nhắn quá 10 phút chưa trả lời trong cùng chat (kể cả nhóm; comm-radar
+  `get_contact_activity`, chỉ đếm giờ, danh sách người theo dõi khai `watched_contacts` trong `radar.yaml` của
+  comm-radar; chưa khai ai thì không có gì để nhắc). Bộ nhắc chạy mỗi 5 phút nên tin chờ được báo sau 10–15 phút.
 **Tin tối 21:00**, chỉ gửi khi có mục: việc tồn hôm nay (comm-radar hạn tới hết hôm nay, lời nhắc iPhone tới hạn), sinh
 nhật / giỗ / cưới trong lịch trước 3 ngày, tin duyệt bồi thường bảo hiểm (gợi ý ghi hồ sơ bồi thường ở ví; Health tự nhập lại), tin gấp vượt
 giới hạn. Giờ yên lặng 22:00–07:00 giữ tin gấp tới 07:00; tối đa 8 tin gấp/ngày (`PROACTIVE_QUIET_HOURS=22:00-07:00`,
@@ -145,12 +105,12 @@ Code và `config/openclaw.json` không chứa tên, máy, IP hay khoá của ai.
 
 | Chỗ | Chép từ | Chứa gì |
 |---|---|---|
-| `.env` | `.env.example` | Token gateway/bot/MCP, khoá Gemini, URL các MCP qua Tailscale, `BRAIN_CONTROL_UI_ORIGIN` (địa chỉ ts.net của máy), `OWNER_TELEGRAM_ID`, nhà đầu tư riêng (`TRADE_DIRECTIVE_*`), sao lưu |
+| `.env` | `.env.example` | Token gateway/bot/MCP, khoá Gemini, URL các MCP qua Tailscale, `BRAIN_CONTROL_UI_ORIGIN` (địa chỉ ts.net của máy), `OWNER_TELEGRAM_ID`, sao lưu |
 | `persona/*.md` | `templates/persona/` (`make init` tự chép) | Bạn là ai, giọng trợ lý (`USER.md`, `SOUL.md`…) |
 | `data/aliases/aliases.yaml` | (tự tạo) | Bản chép bảng bí danh tên thật: `brain-briefing aliases-sync` (timer 5 phút) lấy từ comm-radar qua `GET /internal/aliases` bằng `COMM_RADAR_NAMES_TOKEN`; central-brain không đọc thẳng file của comm-radar |
 
-Nguồn MCP nào không có (vd THP là hệ riêng của người dùng gốc) thì giữ URL giữ chỗ `http://127.0.0.1:9/mcp`, để trống
-token: bản tin ghi "chưa cấu hình", các nhắc của nguồn đó im lặng (tắt hẳn: `PROACTIVE_DISABLE=thp`).
+Nguồn MCP nào không có (vd chưa cài health) thì giữ URL giữ chỗ `http://127.0.0.1:9/mcp`, để trống
+token: bản tin ghi "chưa cấu hình", các nhắc của nguồn đó im lặng (tắt hẳn theo nguồn, vd `PROACTIVE_DISABLE=phone`).
 
 ## Cài lần đầu
 

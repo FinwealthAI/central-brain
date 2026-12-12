@@ -8,7 +8,7 @@ from brain_briefing.settings import Settings, load_env_file, parse_env_file
 
 @pytest.fixture
 def run(monkeypatch, env):
-    for key in list(env) + ["FW_TOKEN"]:
+    for key in list(env) + ["EXT_TOKEN"]:
         monkeypatch.delenv(key, raising=False)
     for key, value in env.items():
         monkeypatch.setenv(key, value)
@@ -21,9 +21,9 @@ def run(monkeypatch, env):
 def test_check_tokens_flags_write_tools(run, servers_inproc, capsys):
     assert run("check-tokens") == 1
     out = capsys.readouterr().out
-    assert "✓ comm-radar: 7 tool, đều chỉ đọc; đủ 7 tool bản tin / nhắc chủ động cần" in out
+    assert "✓ comm-radar: 5 tool, đều chỉ đọc; đủ 5 tool bản tin / nhắc chủ động cần" in out
     assert "✗ private-finance: token mở 2 tool GHI: propose_transaction, rename_account" in out
-    assert "– finwealth: chưa cấu hình, bỏ qua" in out
+    assert "– ngoai: chưa cấu hình, bỏ qua" in out
 
 
 def test_check_tokens_flags_missing_proactive_tool(run, servers_inproc, capsys):
@@ -36,8 +36,8 @@ def test_check_tokens_expect(run, servers_inproc, capsys, monkeypatch):
     del servers_inproc["private-finance"]
     monkeypatch.delenv("PF_TOKEN")
     assert run("check-tokens", "--expect", "comm-radar") == 0
-    assert run("check-tokens", "--expect", "finwealth") == 1
-    assert "✗ finwealth: chưa cấu hình URL/token" in capsys.readouterr().out
+    assert run("check-tokens", "--expect", "ngoai") == 1
+    assert "✗ ngoai: chưa cấu hình URL/token" in capsys.readouterr().out
     assert run("check-tokens", "--expect", "khong-co") == 1
 
 

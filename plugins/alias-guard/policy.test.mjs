@@ -16,7 +16,7 @@ test("đọc: tool nội bộ, MCP get_/list_/search_, lệnh iPhone chỉ đọ
     ["memory_search", { query: "x" }],
     ["comm-radar__list_tasks", {}],
     ["health__get_upcoming_health", { days: 14 }],
-    ["thp__get_portfolio_assistant", {}],
+    ["private-finance__get_upcoming", {}],
     ["nodes", { action: "invoke", node: "iPhone", invokeCommand: "calendar.events" }],
     ["nodes", { action: "status" }],
   ]) {
@@ -64,7 +64,7 @@ test("hành động: lệnh iPhone khác, tool MCP ghi, tool lạ → thẻ duy�
   assert.equal(other.kind, "approve");
   assert.match(other.title, /contacts\.add/);
   assert.equal(decide("nodes", { action: "location_get" }).kind, "approve");
-  assert.equal(decide("thp__create_plan", { code: "HPG" }).kind, "approve");
+  assert.equal(decide("private-finance__create_budget", { name: "Ăn uống" }).kind, "approve");
   assert.equal(decide("some_new_tool", {}).kind, "approve");
 });
 
@@ -88,11 +88,10 @@ test("nguồn gây nhiễm: lịch (lời mời của người lạ)", () => {
   assert.equal(taintSource("phone__get_agenda"), "phone");
 });
 
-test("nguồn gây nhiễm: comm-radar (trừ get_radar_health), tin tức finwealth; dữ liệu của chủ thì không", () => {
+test("nguồn gây nhiễm: comm-radar (trừ get_radar_health), lịch phone; dữ liệu của chủ thì không", () => {
   assert.equal(taintSource("comm-radar__search_recent_discussions"), "comm-radar");
   assert.equal(taintSource("comm-radar__get_radar_health"), null);
-  assert.equal(taintSource("finwealth__get_market_news"), "finwealth");
-  assert.equal(taintSource("finwealth__get_portfolio_overview"), null);
+  assert.equal(taintSource("private-finance__get_upcoming"), null);
   assert.equal(taintSource("health__get_records"), null);
 });
 
@@ -103,7 +102,7 @@ test("RunTaint: theo từng lượt, tự dọn lượt cũ", () => {
   assert.deepEqual(t.sources("r1"), ["comm-radar"]);
   assert.deepEqual(t.sources("r2"), []);
   now = 5000;
-  t.mark("r2", "finwealth");
+  t.mark("r2", "phone");
   assert.deepEqual(t.sources("r1"), []);
 });
 

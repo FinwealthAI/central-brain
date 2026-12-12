@@ -1,11 +1,11 @@
 """Sinh drop-in systemd giới hạn mạng cho MỌI unit central-brain-*.service (gateway, bản tin, guard, sao lưu).
 
-Chỉ cho phép: máy này (LM Studio/Ollama, comm-radar, MCP nội bộ), Tailscale, máy chủ DNS, Telegram Bot API, finwealth.vn,
-Gemini API khi có --gemini (+ EGRESS_EXTRA). Mọi địa chỉ khác bị kernel chặn (IPAddressDeny=any) — kể cả khi OpenClaw có lỗi/bị lừa gọi ra ngoài.
+Chỉ cho phép: máy này (LM Studio/Ollama, comm-radar, MCP nội bộ), Tailscale, máy chủ DNS, Telegram Bot API, các tên miền
+HTTPS trong --hosts (EGRESS_HOSTS, mặc định không có), Gemini API khi có --gemini (+ EGRESS_EXTRA). Mọi địa chỉ khác bị kernel chặn (IPAddressDeny=any) — kể cả khi OpenClaw có lỗi/bị lừa gọi ra ngoài.
 
-  python3 -I deploy/egress.py [--hosts finwealth.vn] [--extra 192.168.1.20/32,...] > 10-egress.conf
+  python3 -I deploy/egress.py [--hosts api.vi-du.com] [--extra 192.168.1.20/32,...] > 10-egress.conf
 
-Chạy lại khi IP finwealth đổi (`make hardening` sẽ báo) hoặc Telegram thêm dải mới.
+Chạy lại khi IP một tên miền trong --hosts đổi (`make hardening` sẽ báo) hoặc Telegram thêm dải mới.
 """
 
 from __future__ import annotations
@@ -128,7 +128,7 @@ def render(telegram: list[Net] | None, source: str, hosts: dict[str, list[Net]],
 
 def main(argv: list[str]) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
-    p.add_argument("--hosts", default="finwealth.vn", help="tên miền HTTPS được gọi, cách nhau dấu phẩy")
+    p.add_argument("--hosts", default="", help="tên miền HTTPS được gọi, cách nhau dấu phẩy")
     p.add_argument("--extra", default="", help="dải IP thêm (CIDR), cách nhau dấu phẩy")
     p.add_argument("--offline", action="store_true", help="không tải danh sách Telegram/Google, dùng bản dự phòng")
     p.add_argument("--gemini", action="store_true", help="cho phép Gemini API (dải IP Google)")

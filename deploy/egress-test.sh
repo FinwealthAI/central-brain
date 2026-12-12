@@ -2,7 +2,8 @@
 # Thử giới hạn mạng ra THẬT (cần sudo): chạy curl trong một unit tạm tên central-brain-* (nhận cùng drop-in egress).
 #   example.com      phải BỊ CHẶN
 #   api.telegram.org phải BỊ CHẶN (đã bỏ Telegram hoàn toàn)
-#   finwealth.vn     phải QUA ĐƯỢC
+#   tên miền đầu tiên trong EGRESS_HOSTS (nếu đưa vào làm tham số $1) phải QUA ĐƯỢC
+#   vd: deploy/egress-test.sh api.vi-du.com
 set -uo pipefail
 user="$(id -un)"
 probe() {
@@ -22,10 +23,12 @@ if code="$(probe b https://api.telegram.org/)"; then
 else
   echo "✓ api.telegram.org bị chặn (đã tắt Telegram)"
 fi
-if code="$(probe c https://finwealth.vn/)"; then
-  echo "✓ finwealth.vn qua được (HTTP $code)"
-else
-  echo "✗ finwealth.vn bị chặn — chạy lại sudo deploy/install-units.sh"
-  fail=1
+if [ -n "${1:-}" ]; then
+  if code="$(probe c "https://$1/")"; then
+    echo "✓ $1 qua được (HTTP $code)"
+  else
+    echo "✗ $1 bị chặn — kiểm EGRESS_HOSTS trong .env rồi chạy lại sudo deploy/install-units.sh"
+    fail=1
+  fi
 fi
 exit "$fail"
