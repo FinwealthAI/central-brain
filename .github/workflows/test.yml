@@ -1,0 +1,30 @@
+# Chạy test mỗi lần push và mở pull request. Chỉ báo kết quả: muốn chặn merge khi đỏ thì bật branch protection.
+name: test
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -q -c briefing/constraints.txt -e 'briefing[dev]' pyflakes
+      - run: python -m pytest -q
+        working-directory: briefing
+  alias-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      # yaml do OpenClaw cung cấp lúc chạy; khi test thì cài tạm, không ghi vào package.json
+      - run: npm install --no-save --no-audit --no-fund yaml@2
+        working-directory: plugins/alias-guard
+      - run: node --test
+        working-directory: plugins/alias-guard
