@@ -1,10 +1,11 @@
-# Mỗi 5 phút: chép bảng bí danh từ comm-radar (sửa config/aliases.yaml bên comm-radar thì tối đa 5 phút sau central-brain thấy).
+# Mỗi 2 phút: chép bảng bí danh chung từ comm-radar (sửa ở trang /aliases bên comm-radar thì tối đa 2 phút sau central-brain thấy).
+# Bảng không đổi thì không ghi file (alias-guard không nạp lại). Chạy ngay: brain-briefing aliases-sync.
 [Unit]
 Description=central-brain: chép bảng bí danh từ comm-radar
 
 [Timer]
 OnBootSec=1min
-OnCalendar=*:0/5
+OnCalendar=*:0/2
 AccuracySec=30s
 Unit=central-brain-aliases.service
 
