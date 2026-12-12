@@ -415,7 +415,7 @@ ALIASES_YAML = """\
 # Bảng bí danh GIẢ cho dữ liệu mẫu (định dạng comm-radar/config/aliases.yaml)
 entries:
   - alias: KH-A
-    names: ["Nguyễn Văn A", "anh A"]
+    names: ["Nguyễn Văn A"]  # tránh tên một chữ: alias-guard sẽ thay cả chữ A trong chính bí danh KH-A
     phones: ["0900000001"]
     emails: ["nguyenvana@example.com"]
   - alias: KH-B
