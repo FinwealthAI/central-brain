@@ -813,15 +813,24 @@ def test_daily_cap_counts_messages_and_old_queue_items_get_fallback_title():
 
 
 def test_unconfigured_personal_rules_are_off(monkeypatch):
-    """Chưa đặt TRADE_DIRECTIVE_INVESTOR / PROACTIVE_CASH_CHATS (bản clone mới) → các loại nhắc riêng tắt, không hỏi MCP."""
+    """Chưa đặt TRADE_DIRECTIVE_INVESTOR / PROACTIVE_CASH_CHATS (bản clone mới) → bản tin sáng và rút cổ tức tắt, không hỏi
+    MCP. Chỉ đạo mua và tin chưa trả lời vẫn hỏi comm-radar như main (comm-radar chưa khai ai thì trả rỗng)."""
     from brain_briefing.proactive.engine import Ctx
     monkeypatch.delenv("TRADE_DIRECTIVE_INVESTOR", raising=False)
     state = proactive.State()
     kinds = {r.kind: r for r in proactive.RULES}
     ctx = Ctx(at(8, 30), state, options={"cash_chats": None})
-    assert kinds["directive"].needs(ctx) == [] and kinds["unanswered"].needs(ctx) == []
+    assert kinds["directive"].needs(ctx) and kinds["unanswered"].needs(ctx)
     assert kinds["morning_bulletin"].needs(ctx) == []
     assert kinds["cash_noon"].needs(Ctx(at(12, 5), state, options={"cash_chats": None})) == []
     assert kinds["cash_noon"].needs(Ctx(at(12, 5), state, options={"cash_chats": "zalo:Hà"}))
     monkeypatch.setenv("TRADE_DIRECTIVE_INVESTOR", "Ms Lan")
     assert kinds["directive"].needs(ctx) and kinds["morning_bulletin"].needs(ctx)
+
+
+def test_morning_bulletin_uses_only_contact_when_names_differ():
+    """Tên bên comm-radar khác TRADE_DIRECTIVE_INVESTOR mà comm-radar chỉ theo dõi một người → vẫn nhắc."""
+    result = {"contacts": [{"name": "nhà đầu tư", "chats": [{"platform": "zalo", "chat": "X"}], "my_first_today": None}]}
+    assert proactive.morning_bulletin_items(result, None, at(8, 5), name="Ms Lan")
+    two = {"contacts": result["contacts"] + [{"name": "Khác", "chats": [{"platform": "zalo", "chat": "Y"}]}]}
+    assert proactive.morning_bulletin_items(two, None, at(8, 5), name="Ms Lan") == []

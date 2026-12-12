@@ -4,7 +4,9 @@ Dữ liệu từ comm-radar (LLM / đếm giờ trên máy); lịch nghỉ giao 
 Tên và mã kế hoạch là cấu hình riêng (.env), không viết trong code — đặt GIỐNG bên comm-radar:
     TRADE_DIRECTIVE_INVESTOR   tên người liên hệ trong comm-radar (get_contact_activity), hiện trong tin nhắc
     TRADE_DIRECTIVE_PORTFOLIO  mã kế hoạch của chỉ đạo (mặc định "msup")
-Không dùng tính năng này thì bỏ trống TRADE_DIRECTIVE_INVESTOR: ba loại nhắc dưới đây tắt hẳn (không hỏi comm-radar).
+Chỉ đạo mua và tin chưa trả lời tự bật/tắt theo comm-radar: comm-radar chưa khai người chỉ đạo
+(msup_directive_senders) / người liên hệ theo dõi thì không có gì để nhắc, nên hai loại này luôn chạy như trước. Riêng
+bản tin sáng cần tên: bỏ trống TRADE_DIRECTIVE_INVESTOR thì loại đó tắt (không hỏi comm-radar).
 Biến môi trường đọc lúc chạy (không phải lúc nạp module), đổi .env rồi khởi động lại là đủ."""
 
 from __future__ import annotations
@@ -75,10 +77,13 @@ def directive_items(directives: list[dict], now: datetime) -> list[Item]:
 
 
 def _contact(result: dict, name: str) -> dict | None:
-    for c in result.get("contacts") or []:
-        if isinstance(c, dict) and c.get("name") == name:
+    """Người liên hệ tên `name`. Không thấy tên mà comm-radar chỉ theo dõi đúng một người thì dùng người đó (tên đặt bên
+    comm-radar và bên này lệch nhau không làm mất nhắc bản tin sáng)."""
+    contacts = [c for c in result.get("contacts") or [] if isinstance(c, dict)]
+    for c in contacts:
+        if c.get("name") == name:
             return c
-    return None
+    return contacts[0] if len(contacts) == 1 else None
 
 
 def morning_bulletin_items(result: dict, thp: dict | None, now: datetime, name: str | None = None) -> list[Item]:
@@ -125,10 +130,6 @@ def unanswered_items(result: dict, now: datetime) -> list[Item]:
 
 # ------------------------------------------------------------------ loại nhắc
 
-def _configured(steps: list[sources.Step]) -> list[sources.Step]:
-    return steps if investor() else []
-
-
 async def _directive(ctx: Ctx) -> list[Item] | None:
     data = ctx.data(DIRECTIVES)
     if data is None:
@@ -157,9 +158,9 @@ async def _unanswered(ctx: Ctx) -> list[Item] | None:
 
 RULES = [
     Rule("directive", "comm-radar", "mỗi lượt",
-         "nhà đầu tư riêng (TRADE_DIRECTIVE_INVESTOR) chỉ đạo MUA / đổi giá mua → hỏi thêm vào kế hoạch của họ và chạy "
-         "lại (thẻ duyệt); trống thì tắt — gấp",
-         lambda ctx: _configured([DIRECTIVES]), _directive, ("comm-radar.list_trade_directives",),
+         "nhà đầu tư riêng chỉ đạo MUA / đổi giá mua → hỏi thêm vào kế hoạch của họ và chạy lại (thẻ duyệt); "
+         "comm-radar chưa khai người chỉ đạo thì không có gì — gấp",
+         lambda ctx: [DIRECTIVES], _directive, ("comm-radar.list_trade_directives",),
          title="📝 Nhà đầu tư riêng: chỉ đạo"),
     Rule("morning_bulletin", "comm-radar", "ngày GD, 08:00 (một lần)",
          "chưa gửi bản tin sáng cho nhà đầu tư riêng (hôm nay chưa có tin nào của chủ trong chat có họ); "
@@ -167,9 +168,8 @@ RULES = [
          _morning_needs, _morning, ("comm-radar.get_contact_activity", "thp.get_portfolio_assistant"),
          title="📰 Nhà đầu tư riêng: bản tin sáng"),
     Rule("unanswered", "comm-radar", "mỗi lượt",
-         "người liên hệ theo dõi (TRADE_DIRECTIVE_INVESTOR) nhắn quá 10 phút chưa trả lời trong cùng chat; "
-         "trống thì tắt — gấp",
-         lambda ctx: _configured([CONTACTS]), _unanswered, ("comm-radar.get_contact_activity",),
+         "người liên hệ theo dõi (khai bên comm-radar) nhắn quá 10 phút chưa trả lời trong cùng chat — gấp",
+         lambda ctx: [CONTACTS], _unanswered, ("comm-radar.get_contact_activity",),
          title="💬 Nhà đầu tư riêng: chưa trả lời"),
 ]
 
