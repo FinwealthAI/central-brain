@@ -38,14 +38,14 @@ Hướng dẫn chung: thứ tự cài, cổng, token nào tạo ở đâu và d�
 1. **comm-radar.** Tạo `MCP_READ_TOKEN`, `NAMES_TOKEN`. Kiểm `curl 127.0.0.1:8710/healthz`.
 2. **home-wallet.** Chạy Firefly, tạo user và token Firefly, bật ví. Đăng nhập web ví một lần bằng email chủ, rồi tạo 3
    token MCP (bảng dưới).
-3. **health_finwealth.** Dán token dịch vụ của ví vào `FINWEALTH_MCP_TOKEN`, tạo `MCP_READ_TOKEN`, `MCP_AUTH_TOKEN`,
+3. **health_finwealth.** Dán token dịch vụ của ví vào `WALLET_MCP_TOKEN`, tạo `MCP_READ_TOKEN`, `MCP_AUTH_TOKEN`,
    tạo tài khoản quản trị, `./start.sh`.
 4. **central-brain.** Dán các token của 3 dự án trên vào `.env`, `make tokens` phải ✓ hết, rồi cài dịch vụ.
 5. **Phone (tuỳ chọn).** `deploy/phone-setup.sh` ở central-brain tạo `COMM_RADAR_REMIND_TOKEN`; dán sang
    `IPHONE_REMIND_TOKEN` của comm-radar, `make up` ở comm-radar.
 
 Dự án nào chưa cài thì bỏ qua: central-brain để URL giữ chỗ `http://127.0.0.1:9/mcp` cho nguồn đó, health_finwealth để
-trống `FINWEALTH_MCP_TOKEN` (dùng sổ riêng của app).
+trống `WALLET_MCP_TOKEN` (dùng sổ riêng của app).
 
 ## Cổng
 
@@ -65,7 +65,7 @@ trống `FINWEALTH_MCP_TOKEN` (dùng sổ riêng của app).
 |---|---|---|
 | `MCP_READ_TOKEN` (comm-radar `.env`) | tự sinh | central-brain `COMM_RADAR_MCP_TOKEN` |
 | `NAMES_TOKEN` (comm-radar `.env`) | tự sinh | central-brain `COMM_RADAR_NAMES_TOKEN` |
-| token dịch vụ ví | `docker exec -it wallet_mcp node mcp-admin.js service --email <email-chủ> --label "Health Finwealth" --tools get_health_insurance_data` | health_finwealth `FINWEALTH_MCP_TOKEN` |
+| token dịch vụ ví | `docker exec -it wallet_mcp node mcp-admin.js service --email <email-chủ> --label "Health Finwealth" --tools get_health_insurance_data` | health_finwealth `WALLET_MCP_TOKEN` |
 | token đọc ví | `docker exec -it wallet_mcp node mcp-admin.js token --email <email-chủ> --label central-brain` | central-brain `WALLET_MCP_TOKEN` |
 | token ghi ví | `docker exec -it wallet_mcp node mcp-admin.js token --email <email-chủ> --label central-brain-ghi --write --privacy off` | central-brain `WALLET_WRITE_MCP_TOKEN` |
 | `MCP_READ_TOKEN` (health `mcp/.env`) | tự sinh | central-brain `HEALTH_MCP_TOKEN` |
@@ -76,7 +76,7 @@ URL trong `.env` bên dùng:
 
 | Biến | Cùng máy | Máy khác qua Tailscale |
 |---|---|---|
-| health `FINWEALTH_MCP_URL` | `http://127.0.0.1:8082/mcp` | `http://<IP máy ví>:8082/mcp` |
+| health `WALLET_MCP_URL` | `http://127.0.0.1:8082/mcp` | `http://<IP máy ví>:8082/mcp` |
 | central-brain `WALLET_MCP_URL` | `http://127.0.0.1:8082/mcp` | `http://<IP máy ví>:8082/mcp` |
 | central-brain `HEALTH_MCP_URL` | `http://127.0.0.1:8765/mcp` | `http://<IP máy health>:8765/mcp` |
 
@@ -135,8 +135,8 @@ cd ~/workspace/health_finwealth/mcp
 TOKEN_VI=$(cd ~/workspace/home-wallet/WalletUIClone && WALLET_DB_FILE=/tmp/he-mau/vi/wallet-ui.db \
   node mcp-admin.js service --email a@example.com --label "Health Finwealth" --tools get_health_insurance_data \
   | awk '/^TOKEN/{getline; print $1}')
-(set -a; . /tmp/he-mau/health/env.sh; set +a; FINWEALTH_MCP_URL=http://127.0.0.1:18082/mcp \
- FINWEALTH_MCP_TOKEN=$TOKEN_VI .venv/bin/python -m health_finwealth.web)
+(set -a; . /tmp/he-mau/health/env.sh; set +a; WALLET_MCP_URL=http://127.0.0.1:18082/mcp \
+ WALLET_MCP_TOKEN=$TOKEN_VI .venv/bin/python -m health_finwealth.web)
 ```
 
 Cửa sổ 6: central-brain kiểm token của cả 3 nguồn và chép bảng bí danh. Ba file mẫu dùng chung tên `MCP_READ_TOKEN`
