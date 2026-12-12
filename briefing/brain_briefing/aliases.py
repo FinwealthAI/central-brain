@@ -20,8 +20,8 @@ from pathlib import Path
 import yaml
 
 DEFAULT_ALIASES_URL = "http://127.0.0.1:8710/internal/aliases"
-HEADER = ("# BẢN CHÉP từ comm-radar (GET /internal/aliases) — brain-briefing aliases-sync ghi đè mỗi 5 phút.\n"
-          "# Đừng sửa tay: sửa config/aliases.yaml bên comm-radar.\n")
+HEADER = ("# BẢN CHÉP từ comm-radar (GET /internal/aliases) — brain-briefing aliases-sync ghi đè mỗi 2 phút.\n"
+          "# Đừng sửa tay: sửa ở trang /aliases của comm-radar (bảng bí danh chung của cả 4 dự án).\n")
 
 
 class SyncError(Exception):
@@ -60,8 +60,8 @@ def sync_table(url: str, token: str, dest: Path, *, timeout: float = 10) -> bool
             data = json.loads(res.read(2_000_000))
     except urllib.error.HTTPError as exc:
         reason = {401: "token sai (COMM_RADAR_NAMES_TOKEN phải bằng NAMES_TOKEN bên comm-radar)",
-                  404: "comm-radar chưa có config/aliases.yaml",
-                  503: "config/aliases.yaml bên comm-radar đang lỗi cú pháp"}.get(exc.code, f"HTTP {exc.code}")
+                  404: "comm-radar chưa có bảng bí danh (mở trang /aliases bên comm-radar)",
+                  503: "bảng bí danh bên comm-radar đang lỗi cú pháp (bản comm-radar cũ)"}.get(exc.code, f"HTTP {exc.code}")
         raise SyncError(f"comm-radar từ chối: {reason}") from None
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise SyncError(f"không kết nối được comm-radar ({url}): {getattr(exc, 'reason', exc)}") from None

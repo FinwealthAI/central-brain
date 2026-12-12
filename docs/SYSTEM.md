@@ -18,6 +18,10 @@ Hướng dẫn chung: thứ tự cài, cổng, token nào tạo ở đâu và d�
   có thẻ duyệt mỗi lần.
 - **Mỗi MCP có hai loại token**: token đầy đủ cho bạn (Claude/Cursor) và token chỉ đọc cho thành phần tự động.
   central-brain dùng token chỉ đọc cho bản tin; token ghi chỉ dùng khi bạn yêu cầu.
+- **Một bảng bí danh chung.** comm-radar giữ bảng tên thật → bí danh (sửa ở trang `/aliases` của comm-radar). central-brain,
+  ví và health kéo về qua `GET /internal/aliases`, giữ bản sao khi comm-radar tắt. Tên có bí danh được che bằng bí danh ở
+  mọi dự án. Tên chưa có bí danh: comm-radar che bằng mã tự sinh `NG-…`; ví và health che thành viên bằng `P1`, `P2`…;
+  còn lại đi nguyên văn, nên trang `/aliases` có mục "Tên chưa có bí danh" lấy từ tin gần đây.
 - Mọi phần riêng (khoá, token, tên, IP) nằm trong file không commit (`.env`, `config/*.yaml`, `import/`…), có bản
   `*.example` đi kèm.
 
@@ -65,6 +69,7 @@ trống `WALLET_MCP_TOKEN` (dùng sổ riêng của app).
 |---|---|---|
 | `MCP_READ_TOKEN` (comm-radar `.env`) | tự sinh | central-brain `COMM_RADAR_MCP_TOKEN` |
 | `NAMES_TOKEN` (comm-radar `.env`) | tự sinh | central-brain `COMM_RADAR_NAMES_TOKEN` |
+| `ALIASES_READ_TOKEN` (comm-radar `.env`, tuỳ chọn) | tự sinh | ví `COMM_RADAR_ALIASES_TOKEN` (`firefly-iii/.env`), health `COMM_RADAR_ALIASES_TOKEN` (`mcp/.env`) |
 | token dịch vụ ví | `docker exec -it wallet_mcp node mcp-admin.js service --email <email-chủ> --label "Health Finwealth" --tools get_health_insurance_data` | health_finwealth `WALLET_MCP_TOKEN` |
 | token đọc ví | `docker exec -it wallet_mcp node mcp-admin.js token --email <email-chủ> --label central-brain` | central-brain `WALLET_MCP_TOKEN` |
 | token ghi ví | `docker exec -it wallet_mcp node mcp-admin.js token --email <email-chủ> --label central-brain-ghi --write --privacy off` | central-brain `WALLET_WRITE_MCP_TOKEN` |
@@ -79,6 +84,8 @@ URL trong `.env` bên dùng:
 | health `WALLET_MCP_URL` | `http://127.0.0.1:8082/mcp` | `http://<IP máy ví>:8082/mcp` |
 | central-brain `WALLET_MCP_URL` | `http://127.0.0.1:8082/mcp` | `http://<IP máy ví>:8082/mcp` |
 | central-brain `HEALTH_MCP_URL` | `http://127.0.0.1:8765/mcp` | `http://<IP máy health>:8765/mcp` |
+| ví `COMM_RADAR_ALIASES_URL` | `http://<IP Tailscale máy này>:8710/internal/aliases` (ví chạy trong Docker) | `http://<IP máy comm-radar>:8710/internal/aliases` |
+| health `COMM_RADAR_ALIASES_URL` | `http://127.0.0.1:8710/internal/aliases` | `http://<IP máy comm-radar>:8710/internal/aliases` |
 
 Gọi từ máy khác thì bên nhận phải mở cổng trên IP Tailscale và có đúng `host:cổng` trong danh sách host được phép:
 `ALLOWED_HOSTS` của `wallet-mcp` (trong `firefly-iii/docker-compose.override.yml`), `MCP_ALLOWED_HOSTS` của health.
