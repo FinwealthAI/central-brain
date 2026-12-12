@@ -34,6 +34,26 @@ write_tools = [
   "run_msup_report", "run_msup_plan_image", "add_plan_order", "cancel_plan_order", "confirm_plan_order_done",
 ]
 
+# MCP GHI của Health (health_finwealth, token MCP_AUTH_TOKEN) và ví cá nhân (mcp-admin.js token --write --privacy off):
+# CÙNG URL với server đọc, chỉ khác token. Agent gọi khi chủ yêu cầu, mỗi lần qua thẻ duyệt.
+# Bản tin / nhắc chủ động KHÔNG dùng hai server này. Thiếu token → bỏ qua.
+[servers.health-write]
+url_env = "HEALTH_MCP_URL"
+token_env = "HEALTH_WRITE_MCP_TOKEN"
+write_tools = [
+  "set_nutrition", "prepare_import", "extract_document", "commit_import", "discard_import",
+  "set_insurance", "update_claim",
+]
+
+[servers.private-finance-write]
+url_env = "PRIVATE_FINANCE_MCP_URL"
+token_env = "PRIVATE_FINANCE_WRITE_MCP_TOKEN"
+write_tools = [
+  "propose_transactions", "propose_update_transactions", "propose_delete_transactions",
+  "propose_card_config", "propose_card_statement", "propose_insurance_value", "propose_insurance_claim",
+  "propose_goal_entry", "propose_goal_breakdown", "confirm_proposal", "discard_proposal",
+]
+
 [servers.phone]
 url = "http://127.0.0.1:8720/mcp"
 token_env = "PHONE_MCP_TOKEN"
