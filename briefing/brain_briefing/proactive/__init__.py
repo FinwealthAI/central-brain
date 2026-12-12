@@ -8,6 +8,7 @@ Bố cục (quy hoạch cho nhiều dự án con):
                 personal.py  việc & lịch cá nhân (comm-radar, phone)
                 contacts.py  tin chưa trả lời của người liên hệ theo dõi (comm-radar)
                 handoff.py   việc comm-radar tự nhận, giao trợ lý chuẩn bị (comm-radar)
+                store.py     dữ liệu cần lưu từ thư → hỏi chủ có ghi vào ví / Health (comm-radar)
 Xem danh mục đang chạy: `brain-briefing proactive --list`. Tắt bớt: PROACTIVE_DISABLE="unanswered,phone" (theo loại
 nhắc hoặc theo nguồn).
 
@@ -71,7 +72,9 @@ async def run(servers: dict[str, sources.Server], settings: Any, now: datetime, 
     return await engine.run(servers, settings, now, policy, to_names, active_rules() if rules is None else rules,
                             connect=connect, send=send, dry_run=dry_run, remind=remind, env=env,
                             options={"handoff_url": getattr(settings, "handoff_url", ""),
-                                     "handoff_token": getattr(settings, "handoff_token", "")})
+                                     "handoff_token": getattr(settings, "handoff_token", ""),
+                                     "store_url": getattr(settings, "store_url", ""),
+                                     "store_token": getattr(settings, "store_token", "")})
 
 
 def describe(rules: list[Rule] | None = None, env: Any = None) -> str:

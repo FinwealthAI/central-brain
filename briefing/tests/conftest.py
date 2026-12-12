@@ -43,6 +43,10 @@ def radar_server() -> MCPServer:
     def list_handoff_tasks(state: str = "ready", limit: int = 20) -> dict:
         return {"tasks": []}
 
+    @mcp.tool(annotations=READ_ONLY)
+    def list_store_items(state: str = "ready", limit: int = 20) -> dict:
+        return {"items": []}
+
     return mcp
 
 

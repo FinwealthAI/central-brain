@@ -161,6 +161,8 @@ class FakeClient:
             return FakeResult({"contacts": []})
         if tool == "list_handoff_tasks":
             return FakeResult({"tasks": []})
+        if tool == "list_store_items":
+            return FakeResult({"items": []})
         raise AssertionError(tool)
 
 

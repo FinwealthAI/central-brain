@@ -1,0 +1,47 @@
+# Gửi comm-radar danh mục "dữ liệu cần lưu" (brain-briefing store-catalog): gọi tools/list trên MCP GHI của ví và
+# Health (CHỈ liệt kê, không gọi tool nào), giữ luồng có tool ghi thật, POST sang comm-radar /internal/store-catalog
+# (token COMM_RADAR_STORE_TOKEN). Không đọc file / DB của dự án nào, không ghi file nào.
+[Unit]
+Description=central-brain: gửi comm-radar danh mục luồng ghi có thật của ví / Health
+OnFailure=central-brain-notify@%n.service
+
+[Service]
+Type=oneshot
+User=@USER@
+Group=@GROUP@
+WorkingDirectory=@DIR@
+EnvironmentFile=@DIR@/.env
+Environment=CENTRAL_BRAIN_DIR=@DIR@
+ExecStart=@DIR@/briefing/.venv/bin/python -I -m brain_briefing store-catalog
+TimeoutStartSec=3min
+# chỉ cần WALLET_WRITE_MCP_TOKEN + HEALTH_WRITE_MCP_TOKEN (liệt kê tool) và COMM_RADAR_STORE_TOKEN: bỏ các khoá khác
+UnsetEnvironment=BRAIN_GEMINI_KEY FINWEALTH_MCP_TOKEN FINWEALTH_VN_MCP_TOKEN WALLET_MCP_TOKEN PRIVATE_FINANCE_MCP_TOKEN HEALTH_MCP_TOKEN THP_MCP_TOKEN THP_WRITE_MCP_TOKEN PHONE_INGEST_TOKEN PHONE_MCP_TOKEN GOOGLE_CALENDAR_ICS_URLS TELEGRAM_BOT_TOKEN BRAIN_BOT_TOKEN OPENCLAW_GATEWAY_TOKEN COMM_RADAR_MCP_TOKEN COMM_RADAR_NAMES_TOKEN COMM_RADAR_HANDOFF_TOKEN COMM_RADAR_REMIND_TOKEN COMM_RADAR_PROMPT_TOKEN SETTINGS_WEB_PASSWORD
+# mạng: chỉ máy này (comm-radar 8710, MCP ví / Health cùng máy)
+IPAddressDeny=any
+IPAddressAllow=localhost
+ProtectHome=tmpfs
+BindReadOnlyPaths=@DIR@/briefing
+MemoryDenyWriteExecute=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RemoveIPC=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0077

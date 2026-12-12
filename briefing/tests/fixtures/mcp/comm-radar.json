@@ -108,6 +108,46 @@
    ],
    "write": false
   },
+  "list_store_items": {
+   "params": {
+    "limit": 20,
+    "state": "ready"
+   },
+   "responses": [
+    {
+     "result": {
+      "count": 1,
+      "items": [
+       {
+        "chat": "Ngân hàng Ví Dụ",
+        "confidence": 0.9,
+        "facts": [
+         {
+          "name": "amount",
+          "value": "1.250.000 VND"
+         },
+         {
+          "name": "date",
+          "value": "2026-12-13"
+         }
+        ],
+        "id": 311,
+        "kind": "wallet.transaction",
+        "needs_document": false,
+        "platform": "gmail",
+        "quote": "",
+        "state": "ready",
+        "target": "wallet",
+        "time": "2026-12-13 09:15",
+        "title": "Thanh toán tiền điện tháng 11",
+        "tool": "propose_transactions"
+       }
+      ]
+     }
+    }
+   ],
+   "write": false
+  },
   "list_tasks": {
    "params": {
     "due_within_hours": 0,

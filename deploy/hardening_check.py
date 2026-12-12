@@ -48,7 +48,7 @@ FORBIDDEN_ENV = set(KILL_SWITCHES) | {
     "CENTRAL_BRAIN_ALIASES", "OPENCLAW_ENTRY", "CENTRAL_BRAIN_PAYLOAD_AUDIT",
 }
 # biến có trong .env nhưng unit gateway bỏ (UnsetEnvironment=): chỉ dịch vụ riêng dùng, agent không cần biết
-GATEWAY_UNSET = {"SETTINGS_WEB_PASSWORD", "COMM_RADAR_PROMPT_TOKEN"}
+GATEWAY_UNSET = {"SETTINGS_WEB_PASSWORD", "COMM_RADAR_PROMPT_TOKEN", "COMM_RADAR_STORE_TOKEN"}
 LOCAL_PROVIDERS = {"ollama", "lmstudio"}
 GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta"
 GEMINI_HOST = "generativelanguage.googleapis.com"
@@ -774,6 +774,10 @@ def check_runtime(rep: Report, env: dict[str, str]) -> None:
         units.append("central-brain-prompttune.timer")
         rep.check(len(env["COMM_RADAR_PROMPT_TOKEN"]) >= 24, "COMM_RADAR_PROMPT_TOKEN đủ dài",
                   "COMM_RADAR_PROMPT_TOKEN dưới 24 ký tự — đặt lại (openssl rand -hex 24), cùng giá trị PROMPT_TUNE_TOKEN bên comm-radar")
+    if env.get("COMM_RADAR_STORE_TOKEN"):  # dữ liệu cần lưu: danh mục luồng ghi cho comm-radar
+        units.append("central-brain-storecatalog.timer")
+        rep.check(len(env["COMM_RADAR_STORE_TOKEN"]) >= 24, "COMM_RADAR_STORE_TOKEN đủ dài",
+                  "COMM_RADAR_STORE_TOKEN dưới 24 ký tự — đặt lại (openssl rand -hex 24), cùng giá trị STORE_TOKEN bên comm-radar")
     for unit in units:
         state = systemd_props(unit, ["ActiveState"]).get("ActiveState")
         rep.check(state == "active", f"{unit} đang bật", f"{unit}: {state}")

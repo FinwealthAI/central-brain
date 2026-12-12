@@ -186,6 +186,13 @@ def fixtures(base: date = BASE_DATE) -> dict[str, dict]:
              "requester": "KH-A", "platform": "zalo", "chat": "KH-A", "deadline": c.at(2, 17), "urgency": "normal",
              "confidence": 0.92, "handoff": "ready", "handoff_kind": "prep"},
         ]}}),
+        "list_store_items": ro({"state": "ready", "limit": 20}, {"result": {"count": 1, "items": [
+            {"id": 311, "state": "ready", "kind": "wallet.transaction", "target": "wallet",
+             "tool": "propose_transactions", "title": "Thanh toán tiền điện tháng 11",
+             "facts": [{"name": "amount", "value": "1.250.000 VND"}, {"name": "date", "value": c.d(-1)}],
+             "needs_document": False, "confidence": 0.9, "platform": "gmail", "chat": "Ngân hàng Ví Dụ",
+             "time": c.at(-1, 9, 15), "quote": ""},
+        ]}}),
         "get_radar_health": ro({}, {"result": {"ok": True, "sources": {
             "zalo": "ok", "gmail": "ok", "telegram": "trễ 2 giờ", "whatsapp": "ok"}, "checked_at": c.at(0, 7)}}),
         "search_recent_discussions": ro(
