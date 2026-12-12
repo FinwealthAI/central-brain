@@ -64,9 +64,9 @@ loại lỗi không làm hỏng loại khác. Mỗi loại nhắc có tiêu đ�
 tiêu đề, thông báo iPhone = tiêu đề + các từ đầu của tin. Thêm loại / dự án con mới (kèm tiêu đề mới): hướng dẫn ở đầu
 `proactive/__init__.py`.
 - Việc & lịch: việc comm-radar có hạn trong 5 giờ tới; hai lịch trùng giờ (nhắc đừng nhận thêm lịch vào khung đó).
-- Tin chưa trả lời: người liên hệ theo dõi nhắn quá 10 phút chưa trả lời trong cùng chat (kể cả nhóm; comm-radar
-  `get_contact_activity`, chỉ đếm giờ, danh sách người theo dõi khai `watched_contacts` trong `radar.yaml` của
-  comm-radar; chưa khai ai thì không có gì để nhắc). Bộ nhắc chạy mỗi 5 phút nên tin chờ được báo sau 10–15 phút.
+- Tin chưa trả lời: người hoặc chat chọn trên web comm-radar (Thêm › Nhắc tin chưa trả lời) nhắn quá số phút đặt bên đó
+  (mặc định 10, đặt riêng từng mục được) mà chưa trả lời trong cùng chat (comm-radar `get_contact_activity`, chỉ đếm giờ;
+  chưa chọn ai thì không có gì để nhắc). Bộ nhắc chạy mỗi 5 phút nên tin chờ được báo trễ thêm tối đa 5 phút.
 **Tin tối 21:00**, chỉ gửi khi có mục: việc tồn hôm nay (comm-radar hạn tới hết hôm nay, lời nhắc iPhone tới hạn), sinh
 nhật / giỗ / cưới trong lịch trước 3 ngày, tin duyệt bồi thường bảo hiểm (gợi ý ghi hồ sơ bồi thường ở ví; Health tự nhập lại), tin gấp vượt
 giới hạn. Giờ yên lặng 22:00–07:00 giữ tin gấp tới 07:00; tối đa 8 tin gấp/ngày (`PROACTIVE_QUIET_HOURS=22:00-07:00`,
