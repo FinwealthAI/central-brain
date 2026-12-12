@@ -5,7 +5,8 @@
 //                          (2) chính sách (policy.mjs): đọc → cho qua; ghi bộ nhớ/tính cách → cho qua, ghi nhật ký nếu
 //                          lượt đã đọc dữ liệu người khác; file quy tắc/skills → chặn; mọi HÀNH ĐỘNG → thẻ duyệt trên App.
 //   before_model_resolve — lượt có file đính kèm (khối <file>) → model nội bộ, không dự phòng cloud (attachments.mjs).
-//   (before_model_request với model cloud còn ẩn nội dung mọi khối <file> và che chuỗi dạng số TK.)
+//   (before_model_request với model cloud còn ẩn nội dung mọi khối <file>, che số TK, số thẻ, ngày sinh, mã y tế,
+//    biển số (sensitive.mjs).)
 //   message_sending      — tin gửi chủ: bí danh → tên; mã tự sinh NG-/TC-xxxxx → tên (hỏi comm-radar, autonames.mjs).
 // Bật trong config/openclaw.json: plugins.entries["alias-guard"].hooks.allowModelRequest + allowConversationAccess.
 // Bảng: biến môi trường CENTRAL_BRAIN_ALIASES (systemd đặt, gắn chỉ đọc thư mục data/aliases — bản chép từ comm-radar qua
@@ -84,7 +85,7 @@ export default {
         const local = isLocalProvider(provider);
         const payload = mapPayload(
           event.payload,
-          (s) => aliaser.toAliases(host.mask(local ? s : cloudSafe(s))),
+          (s, key) => aliaser.toAliases(host.mask(local ? s : cloudSafe(s, key))),
           stats,
         );
         if (audit) {
