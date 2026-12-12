@@ -143,6 +143,7 @@ Trên App OpenClaw, nhắn "việc hôm nay": trợ lý trả lời và gọi đ
 | ví, ghi | cùng URL | `WALLET_WRITE_MCP_TOKEN` | `… mcp-admin.js token --email <email> --write --privacy off` |
 | health, đọc | `HEALTH_MCP_URL=http://<máy health>:8765/mcp` | `HEALTH_MCP_TOKEN` | `MCP_READ_TOKEN` trong `mcp/.env` |
 | health, ghi | cùng URL | `HEALTH_WRITE_MCP_TOKEN` | `MCP_AUTH_TOKEN` trong `mcp/.env` |
+| central-brain → comm-radar (việc tự nhận) | `COMM_RADAR_HANDOFF_URL` (mặc định `http://127.0.0.1:8710/internal/handoff`) | `COMM_RADAR_HANDOFF_TOKEN` (tuỳ chọn) | `HANDOFF_TOKEN` trong `.env` |
 | comm-radar → phone | comm-radar gọi `http://127.0.0.1:8720/remind` | `COMM_RADAR_REMIND_TOKEN` (phone-setup.sh tạo) | dán vào `IPHONE_REMIND_TOKEN` của comm-radar |
 
 **Tên không có bí danh được gửi nguyên văn.** central-brain không có bảng bí danh riêng: tên có trong bảng chung (trang

@@ -47,6 +47,9 @@ khối `<file>` (kể cả trong lịch sử) và che chuỗi dạng số tài k
 
 **Hai tầng duyệt, khác nhau:** comm-radar duyệt *việc có thật không* (`candidate → open`, chưa thực thi gì);
 central-brain duyệt *từng hành động với thông số cụ thể* (thẻ trên App). Nhận/bỏ việc chỉ làm ở comm-radar.
+comm-radar có chế độ duyệt (trang Thêm → Chế độ duyệt): luôn hỏi, tự nhận khi độ tin cậy cao, hoặc luôn tự nhận. Việc tự
+nhận (trừ việc tiền / lệnh / xoá / ký, luôn chờ duyệt) hiện trong nhắc chủ động "🤝 Việc giao trợ lý" kèm câu gõ sẵn để
+trợ lý soạn nháp hoặc chuẩn bị ghi chú. Trợ lý chỉ chuẩn bị: gửi tin, trả tiền, đặt lệnh, xoá vẫn qua thẻ duyệt tầng hai.
 
 **Bản tin sáng 07:00** = cron của OpenClaw (job "Bản tóm tắt buổi sáng") chạy trên agent main, đi qua alias-guard như
 mọi lượt chat; nội dung yêu cầu mẫu ở `config/morning-cron-prompt.txt`. Trong cron không có ai duyệt → mọi hành động bị

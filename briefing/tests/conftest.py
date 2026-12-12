@@ -39,6 +39,10 @@ def radar_server() -> MCPServer:
     def get_contact_activity(hours: int = 12) -> dict:
         return {"contacts": []}
 
+    @mcp.tool(annotations=READ_ONLY)
+    def list_handoff_tasks(state: str = "ready", limit: int = 20) -> dict:
+        return {"tasks": []}
+
     return mcp
 
 

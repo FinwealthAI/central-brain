@@ -7,6 +7,7 @@ Bố cục (quy hoạch cho nhiều dự án con):
   rules/      một module cho mỗi dự án con, mỗi module một danh sách RULES:
                 personal.py  việc & lịch cá nhân (comm-radar, phone)
                 contacts.py  tin chưa trả lời của người liên hệ theo dõi (comm-radar)
+                handoff.py   việc comm-radar tự nhận, giao trợ lý chuẩn bị (comm-radar)
 Xem danh mục đang chạy: `brain-briefing proactive --list`. Tắt bớt: PROACTIVE_DISABLE="unanswered,phone" (theo loại
 nhắc hoặc theo nguồn).
 
@@ -63,7 +64,9 @@ async def run(servers: dict[str, sources.Server], settings: Any, now: datetime, 
               connect=None, send=None, dry_run: bool = False, rules: list[Rule] | None = None) -> int:
     """Một lượt: thu thập → xếp → gửi. Trả số tin đã gửi (xem engine.run)."""
     return await engine.run(servers, settings, now, policy, to_names, active_rules() if rules is None else rules,
-                            connect=connect, send=send, dry_run=dry_run)
+                            connect=connect, send=send, dry_run=dry_run,
+                            options={"handoff_url": getattr(settings, "handoff_url", ""),
+                                     "handoff_token": getattr(settings, "handoff_token", "")})
 
 
 def describe(rules: list[Rule] | None = None) -> str:

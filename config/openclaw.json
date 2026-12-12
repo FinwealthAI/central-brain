@@ -242,7 +242,8 @@
         transport: "streamable-http",
         headers: { Authorization: "Bearer ${COMM_RADAR_MCP_TOKEN}" },
         requestTimeoutMs: 20000,
-        toolFilter: { include: ["list_tasks", "get_pending_requests", "search_recent_discussions", "get_radar_health"] },
+        toolFilter: { include: ["list_tasks", "get_pending_requests", "search_recent_discussions", "get_radar_health",
+                               "list_handoff_tasks"] },
       },
       "private-finance": {
         url: "${WALLET_MCP_URL}",

@@ -159,6 +159,8 @@ class FakeClient:
             return FakeResult({"messages": []})
         if tool == "get_contact_activity":
             return FakeResult({"contacts": []})
+        if tool == "list_handoff_tasks":
+            return FakeResult({"tasks": []})
         raise AssertionError(tool)
 
 
@@ -434,3 +436,77 @@ def test_daily_cap_counts_messages_and_old_queue_items_get_fallback_title():
     state2 = proactive.State(held=[{"key": "x", "kind": "deadline", "text": "cũ", "urgent": True}])
     assert proactive.route(state2, [], at(10), proactive.Policy())[0][0] == proactive.URGENT_TITLE
 
+
+# ------------------------------------------------------------------ việc comm-radar tự nhận, giao trợ lý (dữ liệu giả)
+
+from brain_briefing.proactive.rules import handoff  # noqa: E402
+
+
+def _ho(**kw):
+    base = {"id": 31, "status": "open", "kind": "requested", "title": "Tổng hợp danh mục tháng 11 cho KH-A",
+            "requester": "KH-A", "platform": "zalo", "chat": "KH-A", "deadline": "2026-12-13 17:00",
+            "urgency": "normal", "handoff": "ready", "handoff_kind": "prep"}
+    return {**base, **kw}
+
+
+def test_handoff_items_prep_draft_and_urgency():
+    items, back = handoff.handoff_items([_ho(), _ho(id=32, title="Trả lời mail KH-B về phí", handoff_kind="draft",
+                                                    deadline="2026-12-10 20:00")], at(15))
+    assert back == [] and [it.key for it in items] == ["handoff:31", "handoff:32"]
+    assert "Chuẩn bị ghi chú và lời nhắc cho việc #31" in items[0].text and not items[0].urgent
+    assert "Soạn nháp trả lời cho việc #32" in items[1].text and "tự gửi" in items[1].text and items[1].urgent
+
+
+@pytest.mark.parametrize("title", ["Chuyển tiền cổ tức cho KH-A", "Đặt lệnh mua 1000 HPG", "bán FPT giá 120",
+                                   "Thanh toán thẻ", "Xoá file cũ", "Ký hợp đồng với KH-C"])
+def test_handoff_risky_goes_back_to_owner(title):
+    items, back = handoff.handoff_items([_ho(title=title)], at(15))
+    assert items == [] and back == [31]
+
+
+def test_handoff_not_risky_words():
+    for title in ("Hỏi bạn về lịch họp", "Lịch mùa thi của con", "Báo cáo ban giám đốc"):
+        assert not handoff.risky({"title": title}), title
+
+
+def test_handoff_skips_uncertain_and_already_claimed():
+    items, back = handoff.handoff_items([_ho(assignee_uncertain=True), _ho(id=33, handoff="claimed")], at(15))
+    assert items == [] and back == [31]
+
+
+def test_handoff_reports_claimed_only_with_token(monkeypatch, tmp_path):
+    posted = []
+    monkeypatch.setattr(handoff, "_post", lambda url, token, tid, state, note="": posted.append((url, tid, state)) or True)
+    anyio.run(handoff.report, {}, [31], [32])
+    assert posted == []                                          # thiếu token: chỉ báo chủ, không gọi comm-radar
+    anyio.run(handoff.report, {"handoff_url": "http://127.0.0.1:8710/internal/handoff", "handoff_token": "h" * 32},
+              [31], [32])
+    assert posted == [("http://127.0.0.1:8710/internal/handoff", 31, "claimed"),
+                      ("http://127.0.0.1:8710/internal/handoff", 32, "skipped")]
+
+
+def test_handoff_rule_in_full_run(monkeypatch, tmp_path):
+    class HandoffClient(FakeClient):
+        async def call_tool(self, tool, args):
+            if tool == "list_handoff_tasks":
+                self.calls.append((self.server.name, tool, args))
+                return FakeResult({"tasks": [_ho()]})
+            return await super().call_tool(tool, args)
+
+    posted, sent, calls = [], [], []
+    monkeypatch.setattr(handoff, "_post", lambda url, token, tid, state, note="": posted.append((tid, state)) or True)
+
+    @asynccontextmanager
+    async def connect(server, timeout):
+        yield HandoffClient(server, calls)
+
+    async def send(text, title=""):
+        sent.append((title, text))
+
+    settings = SimpleNamespace(notify_dir=tmp_path, handoff_url="http://127.0.0.1:8710/internal/handoff",
+                               handoff_token="h" * 32)
+    rules = [r for r in proactive.RULES if r.kind == "handoff"]
+    anyio.run(lambda: proactive.run(servers(), settings, at(21, 5), proactive.Policy(), str, connect=connect,
+                                    send=send, rules=rules))
+    assert posted == [(31, "claimed")]
+    assert sent and sent[0][0] == proactive.BATCH_TITLE and "#31" in sent[0][1]   # không gấp: vào tin tối
