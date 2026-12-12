@@ -19,9 +19,12 @@ Hướng dẫn chung: thứ tự cài, cổng, token nào tạo ở đâu và d�
 - **Mỗi MCP có hai loại token**: token đầy đủ cho bạn (Claude/Cursor) và token chỉ đọc cho thành phần tự động.
   central-brain dùng token chỉ đọc cho bản tin; token ghi chỉ dùng khi bạn yêu cầu.
 - **Một bảng bí danh chung.** comm-radar giữ bảng tên thật → bí danh (sửa ở trang `/aliases` của comm-radar). central-brain,
-  ví và health kéo về qua `GET /internal/aliases`, giữ bản sao khi comm-radar tắt. Tên có bí danh được che bằng bí danh ở
-  mọi dự án. Tên chưa có bí danh: comm-radar che bằng mã tự sinh `NG-…`; ví và health che thành viên bằng `P1`, `P2`…;
-  còn lại đi nguyên văn, nên trang `/aliases` có mục "Tên chưa có bí danh" lấy từ tin gần đây.
+  ví và health kéo về qua `GET /internal/aliases`, giữ bản sao khi comm-radar tắt. Thứ tự che tên giống nhau ở cả 4
+  dự án: 1) bảng chung; 2) không có trong bảng thì bí danh riêng của dự án (comm-radar: tên chủ trong `me.aliases` →
+  "TÔI"; ví, health: `MCP_MEMBER_ALIASES`; central-brain không có bảng riêng); 3) không ai đặt bí danh thì tên đi
+  **nguyên văn** tới AI đám mây. Trùng tên thì bảng chung thắng. SĐT, email, số giấy tờ, số tài khoản, ngày sinh vẫn
+  được che. Trang `/aliases` có mục "Tên chưa có bí danh" lấy từ tin gần đây. central-brain chỉ chặn gửi model khi
+  chưa từng chép được bảng nào (comm-radar không trả lời ngay từ đầu), vì lúc đó không biết chủ đã đặt bí danh gì.
 - Mọi phần riêng (khoá, token, tên, IP) nằm trong file không commit (`.env`, `config/*.yaml`, `import/`…), có bản
   `*.example` đi kèm.
 

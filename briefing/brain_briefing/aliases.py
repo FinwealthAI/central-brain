@@ -51,7 +51,9 @@ def _clean_table(data: object) -> list[dict]:
 
 def sync_table(url: str, token: str, dest: Path, *, timeout: float = 10) -> bool:
     """Chép bảng bí danh từ comm-radar về dest (ghi nguyên tử, quyền 600). Trả True nếu file đổi.
-    Lỗi → SyncError, file cũ giữ nguyên (alias-guard vẫn dùng bản gần nhất; chưa từng có thì chặn gửi model)."""
+    Bảng rỗng là bảng thật: chưa ai đặt bí danh thì tên được gửi nguyên văn (thứ tự che tên: bảng chung → tên thật; central-
+    brain không có bảng riêng). Lỗi → SyncError, file cũ giữ nguyên (alias-guard vẫn dùng bản gần nhất; chưa từng có
+    bản nào thì chặn gửi model, vì không biết chủ đã đặt bí danh gì)."""
     if not token:
         raise SyncError("chưa đặt COMM_RADAR_NAMES_TOKEN (cùng giá trị NAMES_TOKEN bên comm-radar)")
     req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}", "Accept": "application/json"})
@@ -60,7 +62,7 @@ def sync_table(url: str, token: str, dest: Path, *, timeout: float = 10) -> bool
             data = json.loads(res.read(2_000_000))
     except urllib.error.HTTPError as exc:
         reason = {401: "token sai (COMM_RADAR_NAMES_TOKEN phải bằng NAMES_TOKEN bên comm-radar)",
-                  404: "comm-radar chưa có bảng bí danh (mở trang /aliases bên comm-radar)",
+                  404: "comm-radar chưa có bảng bí danh dùng được (aliases.yaml cũ lỗi cú pháp; mở trang /aliases bên comm-radar)",
                   503: "bảng bí danh bên comm-radar đang lỗi cú pháp (bản comm-radar cũ)"}.get(exc.code, f"HTTP {exc.code}")
         raise SyncError(f"comm-radar từ chối: {reason}") from None
     except (urllib.error.URLError, TimeoutError, OSError) as exc:

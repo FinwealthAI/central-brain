@@ -6,6 +6,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
+import yaml
 
 from brain_briefing import main as cli
 from brain_briefing.aliases import SyncError, load_display_map, sync_table, to_names
@@ -93,6 +94,19 @@ def test_sync_copies_table_over_api_and_keeps_old_copy_on_error(tmp_path: Path, 
     with pytest.raises(SyncError, match="không kết nối"):
         sync_table("http://127.0.0.1:9/internal/aliases", TOKEN, dest, timeout=2)
     assert dest.read_text(encoding="utf-8") == before
+
+
+def test_empty_table_is_a_real_table_names_go_as_is(tmp_path: Path, radar):
+    """Chưa ai đặt bí danh: comm-radar trả bảng rỗng → chép về bảng rỗng (alias-guard gửi tên nguyên văn, vẫn che SĐT…).
+    comm-radar không trả lời được và chưa từng có bản chép → không tạo file (alias-guard chặn gửi model)."""
+    dest = tmp_path / "aliases.yaml"
+    with pytest.raises(SyncError, match="không kết nối"):
+        sync_table("http://127.0.0.1:9/internal/aliases", TOKEN, dest, timeout=2)
+    assert not dest.exists()
+    radar.body = {"entries": [], "version": 0}
+    assert sync_table(radar.url, TOKEN, dest) is True
+    assert yaml.safe_load(dest.read_text(encoding="utf-8")) == {"entries": []}
+    assert load_display_map(dest) == {}
 
 
 def test_aliases_sync_command(tmp_path: Path, radar, monkeypatch, capsys):
