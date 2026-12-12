@@ -149,7 +149,7 @@ async def _call(client: Any, step: Step, timeout: float) -> Outcome:
 def is_write_tool(tool: Any) -> bool:
     """Đóng khi không chắc (fail-closed): chỉ coi là CHỈ ĐỌC khi tool gắn readOnlyHint=true, không gắn
     destructiveHint=true và tên không có dạng ghi. Thiếu annotations = coi là ghi (đặc tả MCP: không được suy ra
-    chỉ-đọc). Mọi server nội bộ + finwealth đều gắn readOnlyHint cho tool đọc."""
+    chỉ-đọc). Mọi server nội bộ đều gắn readOnlyHint cho tool đọc."""
     ann = getattr(tool, "annotations", None)
     if ann is None or getattr(ann, "read_only_hint", None) is not True:
         return True

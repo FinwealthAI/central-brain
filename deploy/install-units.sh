@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cài systemd unit cho central-brain (cần sudo). Chạy lại được: sau khi đổi đường dẫn, Node, BACKUP_DIR, IP finwealth.
+# Cài systemd unit cho central-brain (cần sudo). Chạy lại được: sau khi đổi đường dẫn, Node, BACKUP_DIR, IP máy ví.
 #   sudo deploy/install-units.sh [--user TÀI_KHOẢN] [--start]
 # Dịch vụ chạy bằng tài khoản thường (mặc định: người gọi sudo), KHÔNG bằng root.
 set -euo pipefail

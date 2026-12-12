@@ -286,7 +286,7 @@
         requestTimeoutMs: 20000,
         toolFilter: { include: ["get_agenda"] },
       },
-      // Health GHI (health_finwealth, cùng URL với "health", token MCP_AUTH_TOKEN): dinh dưỡng, nhập phiếu khám/xét nghiệm. Không ghi bảo hiểm.
+      // Health GHI (home-health, cùng URL với "health", token MCP_AUTH_TOKEN): dinh dưỡng, nhập phiếu khám/xét nghiệm. Không ghi bảo hiểm.
       // Server "health" ở trên vẫn dùng token chỉ đọc cho bản tin. Tool không khớp READ_MCP → thẻ duyệt mỗi lần gọi.
       "health-write": {
         url: "${HEALTH_MCP_URL}",

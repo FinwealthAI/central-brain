@@ -3,7 +3,7 @@
 Đi từ lúc clone code đến lúc chạy được, kèm cách nối với 3 dự án còn lại. Cài cả hệ 4 dự án theo đúng thứ tự thì xem
 [docs/SYSTEM.md](docs/SYSTEM.md). Các bước kiểm an toàn chi tiết nằm ở [HARDENING.md](HARDENING.md).
 
-central-brain đứng **cuối** chuỗi: nó đọc comm-radar, ví (home-wallet) và health_finwealth qua MCP. Nên
+central-brain đứng **cuối** chuỗi: nó đọc comm-radar, ví (home-wallet) và home-health qua MCP. Nên
 cài các dự án kia trước để có token dán vào đây. Thiếu dự án nào thì nguồn đó báo "chưa cấu hình", phần còn lại vẫn chạy.
 
 ## 0. Cần gì
@@ -24,7 +24,7 @@ cài các dự án kia trước để có token dán vào đây. Thiếu dự á
 
 ```bash
 mkdir -p ~/workspace && cd ~/workspace
-git clone https://github.com/FinwealthAI/central-brain.git
+git clone https://github.com/<your-org>/central-brain.git
 cd central-brain
 ```
 
@@ -49,8 +49,8 @@ Mỗi dòng trong `.env.example` có chú thích ngay phía trên. Chú thích l
 | `COMM_RADAR_NAMES_TOKEN` | = `NAMES_TOKEN` | comm-radar `.env` |
 | `WALLET_MCP_URL`, `WALLET_MCP_TOKEN` | URL MCP ví và token **chỉ đọc** | home-wallet, xem mục 6 |
 | `WALLET_WRITE_MCP_TOKEN` | token ghi của ví | home-wallet, xem mục 6 |
-| `HEALTH_MCP_URL`, `HEALTH_MCP_TOKEN` | URL MCP health và = `MCP_READ_TOKEN` | health_finwealth `mcp/.env` |
-| `HEALTH_WRITE_MCP_TOKEN` | = `MCP_AUTH_TOKEN` | health_finwealth `mcp/.env` |
+| `HEALTH_MCP_URL`, `HEALTH_MCP_TOKEN` | URL MCP health và = `MCP_READ_TOKEN` | home-health `mcp/.env` |
+| `HEALTH_WRITE_MCP_TOKEN` | = `MCP_AUTH_TOKEN` | home-health `mcp/.env` |
 | `BRIEFING_LLM_*`, `BRIEFING_MODEL` | địa chỉ LM Studio hoặc Ollama trên máy | |
 | `BACKUP_DIR`, `BACKUP_AGE_RECIPIENT` | thư mục sao lưu và khoá công khai `age1…` | `age-keygen` |
 

@@ -15,7 +15,7 @@ ExecStart=@DIR@/briefing/.venv/bin/python -I -m brain_briefing proactive
 # mỗi bước MCP ≤ 20 s, mỗi server ≤ 60 s mỗi vòng, các server song song (proactive/engine.py) → một lượt < 3 phút
 TimeoutStartSec=4min
 # cần token gateway + token chỉ đọc comm-radar/phone: bỏ các khoá khác
-UnsetEnvironment=BRAIN_GEMINI_KEY FINWEALTH_MCP_TOKEN WALLET_MCP_TOKEN PRIVATE_FINANCE_MCP_TOKEN HEALTH_MCP_TOKEN PHONE_INGEST_TOKEN GOOGLE_CALENDAR_ICS_URLS TELEGRAM_BOT_TOKEN
+UnsetEnvironment=BRAIN_GEMINI_KEY WALLET_MCP_TOKEN PRIVATE_FINANCE_MCP_TOKEN HEALTH_MCP_TOKEN PHONE_INGEST_TOKEN GOOGLE_CALENDAR_ICS_URLS TELEGRAM_BOT_TOKEN
 ProtectHome=tmpfs
 BindReadOnlyPaths=@DIR@/briefing -@ALIASES@
 BindPaths=@DIR@/data/notify
