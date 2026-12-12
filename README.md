@@ -86,6 +86,14 @@ chạy lại `sudo deploy/install-units.sh`, rồi `tailscale serve --bg --https
 qua Tailscale. Trang chỉ nghe 127.0.0.1, cần mật khẩu (sai 5 lần khoá 15 phút), không giữ token nào, không gửi tin; việc
 gửi tin thay bạn, trả tiền, giao dịch hay xoá vẫn luôn hỏi bạn dù cài gì.
 
+**Đề xuất prompt trích việc cho comm-radar** (`brain-briefing prompt-tune`, timer 10 phút): khi bạn bấm "Nhờ Google
+đề xuất" ở trang Prompt trích việc bên comm-radar, lệnh này đọc prompt hiện tại và gói lỗi đã ẩn danh (mẫu lỗi + ví dụ
+giả do model trên máy của comm-radar viết; không có tin nhắn thật) qua API, gửi Gemini **qua trạm che tên**, xin sửa
+theo nguyên tắc chung thay vì vá từng ví dụ, rồi gửi bản đề xuất về comm-radar. comm-radar chấm lại trên máy bằng các
+việc bạn đã duyệt; bạn tự bấm "Dùng bản này". Mỗi gói lỗi thử tối đa 2 lần. Bật: cùng một chuỗi ngẫu nhiên ≥ 24 ký tự
+cho `COMM_RADAR_PROMPT_TOKEN` ở đây và `PROMPT_TUNE_TOKEN` bên comm-radar, có `BRAIN_GEMINI_KEY`, rồi chạy lại
+`sudo deploy/install-units.sh`. Dịch vụ chỉ ra mạng tới máy này (comm-radar 8710, trạm che tên 8730).
+
 **Lịch, lời nhắc, sức khoẻ khi iPhone khoá** (`brain-briefing phone-serve`, 127.0.0.1:8720): Phím tắt iPhone đẩy dữ
 liệu lên lúc đang mở khoá ([hướng dẫn](docs/phim-tat-iphone.md)), cộng Google Calendar qua iCal bí mật. Agent chỉ đọc
 lịch + lời nhắc (`phone__get_agenda`); số sức khoẻ không qua LLM — code tự gửi vào App.

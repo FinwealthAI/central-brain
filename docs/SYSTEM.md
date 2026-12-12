@@ -65,7 +65,7 @@ trống `WALLET_MCP_TOKEN` (dùng sổ riêng của app).
 | home-health (web + MCP `/mcp`) | 8765 | `MCP_HOST` | |
 | central-brain gateway | 18789 | 127.0.0.1 | App vào qua `tailscale serve` |
 | central-brain phone | 8720 | 127.0.0.1 | comm-radar gửi lời nhắc tới đây: **cùng máy** |
-| central-brain trạm che tên | 8730 | 127.0.0.1 | mọi lượt gọi AI của gateway đi qua đây (Gemini che tên, LM Studio cho qua) |
+| central-brain trạm che tên | 8730 | 127.0.0.1 | mọi lượt gọi AI của gateway và lệnh prompt-tune (đề xuất prompt cho comm-radar) đi qua đây (Gemini che tên, LM Studio cho qua) |
 | central-brain trang cài đặt | 8740 | 127.0.0.1 | cần `SETTINGS_WEB_PASSWORD`; mở qua `tailscale serve --https=8740` |
 
 ## Token: tạo ở đâu, dán vào đâu

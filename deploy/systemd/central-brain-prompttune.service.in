@@ -1,0 +1,50 @@
+# Nhờ Gemini đề xuất prompt trích việc cho comm-radar (brain-briefing prompt-tune). Chỉ nói chuyện với dịch vụ CÙNG MÁY:
+# comm-radar (GET gói lỗi ẩn danh / POST bản đề xuất, token COMM_RADAR_PROMPT_TOKEN) và trạm che tên (127.0.0.1:8730,
+# trạm mới được ra Google). Không đọc file / DB của comm-radar. Chỉ ghi data/notify/prompt-tune.json (đếm lượt thử).
+[Unit]
+Description=central-brain: nhờ Gemini đề xuất prompt trích việc cho comm-radar
+OnFailure=central-brain-notify@%n.service
+After=central-brain-maskproxy.service
+
+[Service]
+Type=oneshot
+User=@USER@
+Group=@GROUP@
+WorkingDirectory=@DIR@
+EnvironmentFile=@DIR@/.env
+Environment=CENTRAL_BRAIN_DIR=@DIR@
+ExecStart=@DIR@/briefing/.venv/bin/python -I -m brain_briefing prompt-tune
+TimeoutStartSec=5min
+# chỉ cần COMM_RADAR_PROMPT_TOKEN + BRAIN_GEMINI_KEY (gửi cho trạm che tên): bỏ các khoá khác
+UnsetEnvironment=FINWEALTH_MCP_TOKEN FINWEALTH_VN_MCP_TOKEN WALLET_MCP_TOKEN WALLET_WRITE_MCP_TOKEN PRIVATE_FINANCE_MCP_TOKEN PRIVATE_FINANCE_WRITE_MCP_TOKEN HEALTH_MCP_TOKEN HEALTH_WRITE_MCP_TOKEN THP_MCP_TOKEN PHONE_INGEST_TOKEN PHONE_MCP_TOKEN GOOGLE_CALENDAR_ICS_URLS TELEGRAM_BOT_TOKEN BRAIN_BOT_TOKEN OPENCLAW_GATEWAY_TOKEN COMM_RADAR_MCP_TOKEN COMM_RADAR_NAMES_TOKEN COMM_RADAR_HANDOFF_TOKEN COMM_RADAR_REMIND_TOKEN SETTINGS_WEB_PASSWORD
+# mạng: chỉ máy này (comm-radar 8710, trạm che tên 8730)
+IPAddressDeny=any
+IPAddressAllow=localhost
+ProtectHome=tmpfs
+BindReadOnlyPaths=@DIR@/briefing
+BindPaths=@DIR@/data/notify
+ReadWritePaths=@DIR@/data/notify
+MemoryDenyWriteExecute=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RemoveIPC=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0077
