@@ -141,6 +141,11 @@ Trên App OpenClaw, nhắn "việc hôm nay": trợ lý trả lời và gọi đ
 | health, ghi | cùng URL | `HEALTH_WRITE_MCP_TOKEN` | `MCP_AUTH_TOKEN` trong `mcp/.env` |
 | comm-radar → phone | comm-radar gọi `http://127.0.0.1:8720/remind` | `COMM_RADAR_REMIND_TOKEN` (phone-setup.sh tạo) | dán vào `IPHONE_REMIND_TOKEN` của comm-radar |
 
+**Tên không có bí danh được gửi nguyên văn.** central-brain không có bảng bí danh riêng: tên có trong bảng chung (trang
+`/aliases` của comm-radar) được thay bằng bí danh trước khi gửi model trên mây; tên không có trong bảng được gửi
+**nguyên văn**. SĐT, email, số giấy tờ, số tài khoản vẫn được che. Chỉ khi chưa từng chép được bảng nào (comm-radar
+không trả lời ngay từ đầu), central-brain mới chặn gửi model.
+
 Ví và health ở máy khác thì mở cổng trên IP Tailscale bên đó và thêm đúng `host:cổng` vào danh sách host được phép
 (`ALLOWED_HOSTS` của `wallet-mcp`, `MCP_ALLOWED_HOSTS` của health). Email dùng tạo token ví phải đăng nhập web ví ít nhất
 một lần. Sau khi đổi token: `make tokens`, rồi `sudo systemctl restart central-brain-gateway`.
