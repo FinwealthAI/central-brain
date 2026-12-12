@@ -566,7 +566,7 @@ def _route_run(tmp_path, remind, env=None):
 def test_deadline_goes_to_iphone_reminders_when_configured(tmp_path):
     n, sent, reminders = _route_run(tmp_path, "ok")
     assert "⏰ Việc sắp tới hạn" not in sent and "⚠️ Trùng lịch" in sent      # gợi ý (trùng lịch) vẫn vào chat
-    assert len(reminders) == 1 and n == 2
+    assert len(reminders) == 1 and n == len(sent)                            # lời nhắc không tính là tin chat
     r = reminders[0]
     assert r["key"].startswith("comm-radar-") and "Anh Hùng" in r["title"] and "KH-A" not in r["title"]
     assert r["due"].startswith("2026-12-10T")                                # hạn của việc, có múi giờ
