@@ -9,8 +9,8 @@
 // model, dò ảnh theo nhiều khuôn vì tài liệu OpenClaw không ghi tên trường "attachment metadata".
 
 export const IMAGE_MODES = ["local", "cloud", "auto"];
-// Nhánh cá nhân hoá: bỏ trống = cloud, đúng cách đang chạy (Gemini đọc ảnh; model LM Studio hiện có chỉ đọc chữ).
-export const IMAGE_MODE_DEFAULT = "cloud";
+// Bản chia sẻ: bỏ trống = local (an toàn nhất khi người cài chưa chọn). SETUP.md mục 2 yêu cầu chọn rõ.
+export const IMAGE_MODE_DEFAULT = "local";
 
 export function imageMode(env = process.env, log = console) {
   const raw = String(env.IMAGE_MODE || "").trim().toLowerCase();

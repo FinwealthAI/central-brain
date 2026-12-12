@@ -19,8 +19,8 @@ const gemini = () => ({
   ],
 });
 
-test("imageMode: bỏ trống = cloud (cách đang chạy), giá trị lạ = local", () => {
-  assert.equal(imageMode({}), "cloud");
+test("imageMode: bỏ trống = local (bản chia sẻ), giá trị lạ = local", () => {
+  assert.equal(imageMode({}), "local");
   assert.equal(imageMode({ IMAGE_MODE: " AUTO " }), "auto");
   assert.equal(imageMode({ IMAGE_MODE: "dammay" }, { warn() {} }), "local");
 });
@@ -90,8 +90,14 @@ async function plugin(env) {
   return hooks;
 }
 
-test("plugin: IMAGE_MODE bỏ trống gửi ảnh lên Gemini như cũ, chữ đi kèm vẫn được che", async () => {
+test("plugin: IMAGE_MODE bỏ trống (bản chia sẻ) = local → ảnh không lên Gemini", async () => {
   const hooks = await plugin({});
+  const r = hooks.before_model_request({ payload: gemini() }, { modelProviderId: "google-api" });
+  assert.equal(countImages(r.payload), 0);
+});
+
+test("plugin: IMAGE_MODE=cloud gửi ảnh lên Gemini, chữ đi kèm vẫn được che", async () => {
+  const hooks = await plugin({ IMAGE_MODE: "cloud" });
   const r = hooks.before_model_request({ payload: { contents: [{ role: "user", parts: [{ text: "anh Hùng, ngày sinh 12/03/1985" }, IMG] }] } }, { modelProviderId: "google-api" });
   assert.deepEqual(r.payload.contents[0].parts[1], IMG);
   assert.equal(r.payload.contents[0].parts[0].text, "KH-A, ngày sinh [NGÀY SINH]");

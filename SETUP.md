@@ -52,10 +52,21 @@ Mỗi dòng trong `.env.example` có chú thích ngay phía trên. Chú thích l
 | `HEALTH_MCP_URL`, `HEALTH_MCP_TOKEN` | URL MCP health và = `MCP_READ_TOKEN` | home-health `mcp/.env` |
 | `HEALTH_WRITE_MCP_TOKEN` | = `MCP_AUTH_TOKEN` | home-health `mcp/.env` |
 | `BRIEFING_LLM_*`, `BRIEFING_MODEL` | địa chỉ LM Studio hoặc Ollama trên máy | |
+| `IMAGE_MODE` | `local`, `cloud` hoặc `auto` (bắt buộc chọn, xem dưới) | tự chọn |
 | `BACKUP_DIR`, `BACKUP_AGE_RECIPIENT` | thư mục sao lưu và khoá công khai `age1…` | `age-keygen` |
 
 Nguồn nào chưa có thì giữ URL giữ chỗ `http://127.0.0.1:9/mcp` và để trống token. URL không được để trống (OpenClaw
 từ chối cấu hình). Tên cũ `PRIVATE_FINANCE_*` vẫn được bản tin nhận kèm cảnh báo, nhưng gateway thì không: dùng `WALLET_*`.
+
+**Chọn `IMAGE_MODE` (ảnh bạn gửi trong chat, như ảnh phiếu khám, sao kê):**
+
+- `local`: ảnh không bao giờ rời máy. Cần một model đọc được ảnh trong LM Studio (đặt `IMAGE_LOCAL_MODEL` và khai model
+  đó trong `config/openclaw.json`). Máy không đủ mạnh hoặc model chưa chạy thì trợ lý trả lời là chưa đọc được ảnh và
+  chỉ biến cần đổi. Bỏ trống cũng là `local`.
+- `cloud`: ảnh gửi nguyên bản lên Gemini, máy không có AI đọc ảnh vẫn dùng được. Đổi lại, mọi chữ in trong ảnh (họ tên,
+  số thẻ, số tài khoản) tới Google nguyên văn, vì lớp che chỉ che được chữ gõ, không che được chữ trong ảnh. Dùng khoá
+  có thanh toán (Google không dùng dữ liệu của khoá trả phí để huấn luyện).
+- `auto`: dùng model trên máy khi nó đang chạy, không thì gửi lên Gemini. Log ghi lượt nào đi đường nào.
 
 Các token của dịch vụ phone (`PHONE_*`, `COMM_RADAR_REMIND_TOKEN`) **không điền tay**: `deploy/phone-setup.sh` tự tạo.
 
