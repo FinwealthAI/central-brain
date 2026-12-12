@@ -4,7 +4,8 @@
 //   toNames(text):    bí danh trong bảng → tên hiển thị                              (trước khi gửi Telegram cho chủ)
 import { readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
-import { resolve } from "node:path";
+import path, { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const HONORIFICS = [
   "anh", "chị", "chi", "em", "a", "c", "e", "cô", "co", "chú", "chu", "bác", "bac", "ông", "ong", "bà", "ba",
@@ -125,6 +126,15 @@ export class Aliaser {
 }
 
 // Bảng tự nạp lại khi file đổi. File thiếu hoặc lỗi → ném lỗi: before_model_request thất bại = KHÔNG gửi (fail closed).
+// Đường dẫn bảng bí danh: systemd đặt CENTRAL_BRAIN_ALIASES (install-units.sh lấy từ BRAIN_ALIASES_FILE trong .env).
+// Chạy tay (gỡ lỗi) chỉ có .env → đọc BRAIN_ALIASES_FILE; không có cả hai → ../comm-radar/config/aliases.yaml cạnh
+// thư mục central-brain, như settings.py và install-units.sh. Thiếu file vẫn ném lỗi ở TableFile.get() (không gửi).
+export function aliasesPath(env = process.env, pluginDir = path.dirname(fileURLToPath(import.meta.url))) {
+  const set = (k) => String(env[k] || "").trim();
+  return set("CENTRAL_BRAIN_ALIASES") || set("BRAIN_ALIASES_FILE")
+    || path.resolve(pluginDir, "..", "..", "..", "comm-radar", "config", "aliases.yaml");
+}
+
 export class TableFile {
   constructor(path) {
     this.path = path;

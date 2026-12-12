@@ -81,7 +81,10 @@ class Settings:
             guard_dir=path("CENTRAL_BRAIN_GUARD_DIR", data / "guard"),
             sources=path("BRIEFING_SOURCES", base / "briefing" / "sources.toml"),
             timezone=env.get("BRIEFING_TZ", "").strip() or "Asia/Ho_Chi_Minh",
-            aliases_file=path("CENTRAL_BRAIN_ALIASES", base.parent / "comm-radar" / "config" / "aliases.yaml"),
+            # systemd đặt CENTRAL_BRAIN_ALIASES (từ BRAIN_ALIASES_FILE trong .env); chạy tay chỉ có .env → đọc thẳng
+            # BRAIN_ALIASES_FILE, để mọi đường chạy dùng cùng một bảng
+            aliases_file=path("CENTRAL_BRAIN_ALIASES",
+                              path("BRAIN_ALIASES_FILE", base.parent / "comm-radar" / "config" / "aliases.yaml")),
             gateway_url=env.get("OPENCLAW_GATEWAY_URL", "").strip() or "ws://127.0.0.1:18789",
             gateway_token=env.get("OPENCLAW_GATEWAY_TOKEN", "").strip(),
             briefing_session_key=env.get("BRIEFING_SESSION_KEY", "").strip() or "agent:main:main",

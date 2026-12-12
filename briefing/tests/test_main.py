@@ -102,6 +102,16 @@ def test_settings_defaults():
     assert str(s.taint_log) == "/srv/brain/data/state/alias-guard/tainted-writes.jsonl"
 
 
+
+def test_settings_aliases_file_same_in_every_run_path():
+    base = {"CENTRAL_BRAIN_DIR": "/srv/brain"}
+    assert str(Settings.from_env(base).aliases_file) == "/srv/comm-radar/config/aliases.yaml"
+    # chạy tay: chỉ có .env → BRAIN_ALIASES_FILE
+    assert str(Settings.from_env({**base, "BRAIN_ALIASES_FILE": "/etc/a.yaml"}).aliases_file) == "/etc/a.yaml"
+    # systemd: CENTRAL_BRAIN_ALIASES (install-units.sh chép từ BRAIN_ALIASES_FILE) thắng
+    both = {**base, "BRAIN_ALIASES_FILE": "/etc/a.yaml", "CENTRAL_BRAIN_ALIASES": "/real/a.yaml"}
+    assert str(Settings.from_env(both).aliases_file) == "/real/a.yaml"
+
 def test_check_tokens_declared_write_tools(run, servers_inproc, capsys, sources_file):
     from tests.conftest import SOURCES
     one = SOURCES.replace('token_env = "PF_TOKEN"\n', 'token_env = "PF_TOKEN"\nwrite_tools = ["propose_transaction"]\n')

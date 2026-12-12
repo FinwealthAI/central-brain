@@ -8,12 +8,13 @@
 //   (before_model_request với model cloud còn ẩn nội dung mọi khối <file> và che chuỗi dạng số TK.)
 //   message_sending      — tin gửi chủ: bí danh → tên; mã tự sinh NG-/TC-xxxxx → tên (hỏi comm-radar, autonames.mjs).
 // Bật trong config/openclaw.json: plugins.entries["alias-guard"].hooks.allowModelRequest + allowConversationAccess.
-// Bảng: biến môi trường CENTRAL_BRAIN_ALIASES (systemd đặt, gắn chỉ đọc từ comm-radar/config/aliases.yaml).
+// Bảng: biến môi trường CENTRAL_BRAIN_ALIASES (systemd đặt, gắn chỉ đọc từ comm-radar/config/aliases.yaml); chạy tay
+// thì BRAIN_ALIASES_FILE trong .env, rồi tới đường dẫn mặc định (xem aliasesPath).
 // Kiểm tra: đặt CENTRAL_BRAIN_PAYLOAD_AUDIT=<file .jsonl> → ghi payload SAU khi thay (deploy/privacy_audit.py quét).
 import { appendFileSync, mkdirSync } from "node:fs";
 import { hostname, userInfo } from "node:os";
 import path from "node:path";
-import { HostMask, TableFile, mapPayload } from "./aliasing.mjs";
+import { HostMask, TableFile, aliasesPath, mapPayload } from "./aliasing.mjs";
 import { AutoNames } from "./autonames.mjs";
 import { LOCAL_MODEL, cloudSafe, isLocalProvider, localRoute, promptHasFile } from "./attachments.mjs";
 import { RunTaint, approvalRequest, decide, taintSource } from "./policy.mjs";
@@ -44,7 +45,7 @@ export default {
   name: "Alias guard",
   description: "Thay tên thật bằng bí danh trước khi gửi model; chặn/duyệt tool theo mức",
   register(api) {
-    const table = new TableFile(process.env.CENTRAL_BRAIN_ALIASES || "");
+    const table = new TableFile(aliasesPath());
     const audit = process.env.CENTRAL_BRAIN_PAYLOAD_AUDIT || "";
     const workspace = process.env.CENTRAL_BRAIN_WORKSPACE || process.cwd();
     const logTainted = taintedWriteLog(process.env.OPENCLAW_STATE_DIR || "");

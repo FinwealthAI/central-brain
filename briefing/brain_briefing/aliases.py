@@ -1,7 +1,8 @@
 """Bí danh → tên hiển thị cho bản tin (chiều ngược của comm-radar/central-brain alias-guard).
 
 Dữ liệu MCP đã ẩn danh (KH-A, Boss…); bản tin chỉ gửi cho CHỦ qua Telegram nên đổi lại tên cho dễ đọc.
-Bảng: biến CENTRAL_BRAIN_ALIASES (systemd đặt) — dùng chung comm-radar/config/aliases.yaml.
+Bảng: biến CENTRAL_BRAIN_ALIASES (systemd đặt), chạy tay thì BRAIN_ALIASES_FILE trong .env — dùng chung
+comm-radar/config/aliases.yaml.
 Không đọc được bảng → giữ nguyên bí danh (an toàn: không chặn bản tin).
 """
 

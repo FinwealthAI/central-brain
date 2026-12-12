@@ -4,7 +4,7 @@ import { mkdtempSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { Aliaser, AliasTableError, HostMask, TableFile, mapPayload, parseTable } from "./aliasing.mjs";
+import { Aliaser, AliasTableError, HostMask, TableFile, aliasesPath, mapPayload, parseTable } from "./aliasing.mjs";
 import plugin from "./index.mjs";
 
 process.env.OPENCLAW_ENTRY ||= new URL("../../vendor/openclaw/openclaw.mjs", import.meta.url).pathname;
@@ -145,4 +145,11 @@ test("plugin: before_tool_call trả đường dẫn thật; không đổi → u
     const sent = hooks.before_model_request({ payload: { contents: [{ parts: [{ text: `cwd ${homedir}` }] }] } }, {});
     assert.equal(sent.payload.contents[0].parts[0].text, `cwd ${fake}`);
   }
+});
+
+test("aliasesPath: systemd → .env (chạy tay) → mặc định cạnh central-brain", () => {
+  const dir = "/srv/x/central-brain/plugins/alias-guard";
+  assert.equal(aliasesPath({ CENTRAL_BRAIN_ALIASES: "/a.yaml", BRAIN_ALIASES_FILE: "/b.yaml" }, dir), "/a.yaml");
+  assert.equal(aliasesPath({ BRAIN_ALIASES_FILE: " /b.yaml " }, dir), "/b.yaml");
+  assert.equal(aliasesPath({ CENTRAL_BRAIN_ALIASES: "  " }, dir), "/srv/x/comm-radar/config/aliases.yaml");
 });
