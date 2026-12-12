@@ -43,6 +43,8 @@ gửi ngữ cảnh không qua alias-guard (hardening_check chặn).
 Giới hạn cần biết:
 - Chỉ tên CÓ TRONG BẢNG (và SĐT/email/số giấy tờ/số tài khoản theo mẫu) được thay ở lớp 2. Tên lạ chủ tự gõ vào chat
   sẽ tới Gemini nguyên văn: thêm người hay nhắc tới vào bảng.
+- Với model đám mây còn che thêm số thẻ (Luhn), ngày sinh sau từ khoá hoặc trong khoá JSON `birth_date`/`dob`…, mã bệnh
+  nhân / số hồ sơ / thẻ BHYT, biển số xe (`plugins/alias-guard/sensitive.mjs`). Địa chỉ nhà và số hợp đồng chưa che.
 - Nội dung (số tiền, chỉ số sức khoẻ, việc cần làm) vẫn tới Gemini — chỉ danh tính được che.
 - Tác vụ phụ của OpenClaw (tiêu đề, tường thuật, tóm tắt hoạt động) KHÔNG qua hook → `utilityModel` phải cục bộ
   (hardening_check bắt buộc).

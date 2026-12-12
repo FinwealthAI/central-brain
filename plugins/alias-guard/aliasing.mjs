@@ -199,24 +199,46 @@ export class HostMask {
 }
 
 // Các khoá KHÔNG được sửa (hook chặn nếu đổi) hoặc không phải chữ hội thoại (id, chữ ký, dữ liệu nhị phân).
+// "name" và "data" KHÔNG nằm ở đây: kết quả tool hay có {"name": "<họ tên>", "data": "<SĐT, STK…>"}. Chỉ bỏ qua đúng
+// chỗ: "name" là tên tool (xem toolName), "data" là dữ liệu nhị phân có mimeType đi kèm (xem binaryData).
 export const SKIP_KEYS = new Set([
   "tools", "tool_choice", "toolChoice", "toolConfig", "functions", "function_call", "model", "access_programs",
   "generation_config", "generationConfig", "inlineData", "inline_data", "fileData", "file_data", "thoughtSignature",
-  "thought_signature", "id", "tool_call_id", "toolCallId", "name", "mimeType", "mime_type", "data", "image_url", "type",
+  "thought_signature", "id", "tool_call_id", "toolCallId", "mimeType", "mime_type", "image_url", "type",
   "role", "cachedContent", "safetySettings",
 ]);
 
-// Đi qua payload, trả BẢN MỚI (không sửa tại chỗ); đếm số chuỗi bị đổi.
+// Vỏ chứa tên tool: Gemini functionCall/functionResponse, OpenAI tool_calls[].function, Anthropic tool_use.
+const TOOL_PARENTS = new Set(["functionCall", "function_call", "functionResponse", "function_response", "function"]);
+const TOOL_SIBLINGS = ["args", "arguments", "input", "parameters"];
+const TOOL_TYPES = new Set(["tool_use", "server_tool_use", "function", "function_call", "tool"]);
+
+function toolName(obj, parentKey) {
+  return TOOL_PARENTS.has(parentKey) || TOOL_TYPES.has(obj.type) || obj.role === "tool" || TOOL_SIBLINGS.some((k) => k in obj);
+}
+
+function binaryData(obj) {
+  return ["mimeType", "mime_type", "media_type", "mediaType"].some((k) => k in obj);
+}
+
+function skipKey(k, obj, parentKey) {
+  if (SKIP_KEYS.has(k)) return true;
+  if (k === "name") return toolName(obj, parentKey);
+  if (k === "data") return binaryData(obj);
+  return false;
+}
+
+// Đi qua payload, trả BẢN MỚI (không sửa tại chỗ); đếm số chuỗi bị đổi. fn(chuỗi, khoá chứa nó).
 export function mapPayload(value, fn, stats = { changed: 0 }, key = "") {
   if (typeof value === "string") {
-    const out = fn(value);
+    const out = fn(value, key);
     if (out !== value) stats.changed += 1;
     return out;
   }
   if (Array.isArray(value)) return value.map((v) => mapPayload(v, fn, stats, key));
   if (value && typeof value === "object") {
     const out = {};
-    for (const [k, v] of Object.entries(value)) out[k] = SKIP_KEYS.has(k) ? v : mapPayload(v, fn, stats, k);
+    for (const [k, v] of Object.entries(value)) out[k] = skipKey(k, value, key) ? v : mapPayload(v, fn, stats, k);
     return out;
   }
   return value;

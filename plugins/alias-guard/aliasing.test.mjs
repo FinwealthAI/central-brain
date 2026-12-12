@@ -153,3 +153,29 @@ test("aliasesPath: systemd → .env (chạy tay) → mặc định là bản ch�
   assert.equal(aliasesPath({ BRAIN_ALIASES_FILE: " /b.yaml " }, dir), "/b.yaml");
   assert.equal(aliasesPath({ CENTRAL_BRAIN_ALIASES: "  " }, dir), "/srv/x/central-brain/data/aliases/aliases.yaml");
 });
+
+test("mapPayload: chỉ bỏ qua 'name' ở vị trí tên tool và 'data' của dữ liệu nhị phân", () => {
+  const fn = (s) => A.toAliases(s);
+  const payload = {
+    contents: [
+      { role: "model", parts: [{ functionCall: { name: "Anh Hùng", args: { q: "Anh Hùng" } } }] },
+      { role: "user", parts: [{ functionResponse: { name: "Anh Hùng", response: {
+        members: [{ name: "Nguyễn Văn Hùng", data: "SĐT 0901 234 567, stk 0071 0001 2345" }] } } }] },
+      { role: "user", parts: [{ inlineData: { mimeType: "image/png", data: "0901234567" } }] },
+      { role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/png", data: "0901234567" } }] },
+      { role: "tool", name: "Anh Hùng", content: "Anh Hùng" },
+      { role: "user", name: "Nguyễn Văn Hùng", content: "chào" },
+    ],
+  };
+  const out = mapPayload(payload, fn);
+  assert.equal(out.contents[0].parts[0].functionCall.name, "Anh Hùng");
+  assert.equal(out.contents[0].parts[0].functionCall.args.q, "KH-A");
+  assert.equal(out.contents[1].parts[0].functionResponse.name, "Anh Hùng");
+  assert.deepEqual(out.contents[1].parts[0].functionResponse.response.members[0],
+    { name: "KH-A", data: "SĐT [SĐT KH-A], stk [STK]" });
+  assert.equal(out.contents[2].parts[0].inlineData.data, "0901234567");
+  assert.equal(out.contents[3].content[0].source.data, "0901234567");
+  assert.equal(out.contents[4].name, "Anh Hùng");
+  assert.equal(out.contents[4].content, "KH-A");
+  assert.equal(out.contents[5].name, "KH-A");
+});

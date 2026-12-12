@@ -4,6 +4,8 @@
 //     giữ tên file để agent vẫn gọi được tool theo tên file; rồi che mọi chuỗi dạng số TK (lớp chặn cuối).
 // Khối <file> do OpenClaw dựng (src/media/file-context.ts): nội dung đã thoát "</file>" nên regex không bị cắt sớm.
 
+import { maskByKey, maskSensitive } from "./sensitive.mjs";
+
 export const LOCAL_MODEL = process.env.CENTRAL_BRAIN_FILE_MODEL || "lmstudio/qwen/qwen4-35b-a3b";
 const LOCAL_PROVIDERS = new Set(["lmstudio"]);
 
@@ -44,7 +46,8 @@ export function maskAccounts(text) {
   return text.replace(ACCOUNT, "[SỐ_TK]");
 }
 
-// Chuỗi gửi model cloud: bỏ nội dung file rồi che số TK.
-export function cloudSafe(text) {
-  return maskAccounts(redactFiles(text));
+// Chuỗi gửi model cloud: bỏ nội dung file, che số TK, rồi che số thẻ / ngày sinh / mã y tế / biển số (sensitive.mjs).
+// key: khoá JSON chứa chuỗi (mapPayload truyền vào) — giá trị dưới khoá ngày sinh / mã bệnh nhân bị che cả.
+export function cloudSafe(text, key = "") {
+  return maskByKey(key, text) ?? maskSensitive(maskAccounts(redactFiles(text)));
 }
