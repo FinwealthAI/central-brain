@@ -170,7 +170,7 @@ def load_env(rep: Report) -> dict[str, str]:
 def openclaw_env(env: dict[str, str]) -> dict[str, str]:
     data = ROOT / "data"
     out = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LANG": "C.UTF-8", "NODE_NO_WARNINGS": "1"}
-    out.update({k: v for k, v in env.items() if k not in FORBIDDEN_ENV})
+    out.update({k: v for k, v in env.items() if k not in FORBIDDEN_ENV and k != "SETTINGS_WEB_PASSWORD"})
     out.update(KILL_SWITCHES)
     out.update({"CENTRAL_BRAIN_DIR": str(ROOT), "CENTRAL_BRAIN_WORKSPACE": str(data / "workspace"),
                 "OPENCLAW_CONFIG_PATH": str(ROOT / "config" / "openclaw.json"),
@@ -768,6 +768,13 @@ def check_runtime(rep: Report, env: dict[str, str]) -> None:
         units.append("central-brain-backup.timer")
     if env.get("PHONE_INGEST_TOKEN"):
         units.append("central-brain-phone.service")
+    if env.get("SETTINGS_WEB_PASSWORD"):  # trang cài đặt: chỉ 127.0.0.1, mật khẩu đủ dài
+        units.append("central-brain-settings.service")
+        listen = env.get("SETTINGS_WEB_LISTEN") or "127.0.0.1:8740"
+        rep.check(len(env["SETTINGS_WEB_PASSWORD"]) >= 16, "SETTINGS_WEB_PASSWORD đủ dài",
+                  "SETTINGS_WEB_PASSWORD dưới 16 ký tự — đặt lại (openssl rand -base64 24)")
+        rep.check(listen.rpartition(":")[0] in ("127.0.0.1", "localhost", "[::1]"), "trang cài đặt chỉ nghe 127.0.0.1",
+                  f"SETTINGS_WEB_LISTEN={listen} — chỉ được 127.0.0.1 (ra ngoài dùng tailscale serve)")
     for unit in units:
         state = systemd_props(unit, ["ActiveState"]).get("ActiveState")
         rep.check(state == "active", f"{unit} đang bật", f"{unit}: {state}")
