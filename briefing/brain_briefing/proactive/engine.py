@@ -238,7 +238,8 @@ async def _run(path, servers, settings, now, policy, to_names, rules, connect, s
     kinds, remind = extra
     state = State.load(path)
     state.marks["_remind"] = "on" if remind is not None else "off"  # cho trang cài đặt biết Lời nhắc iPhone đã cấu hình chưa
-    items = await collect(servers, now, state, rules, connect=connect, options=options)
+    # loại nhắc báo lại dự án con (vd store) xem dry_run để không đổi trạng thái bên đó khi chỉ xem thử
+    items = await collect(servers, now, state, rules, connect=connect, options={**(options or {}), "dry_run": dry_run})
     if dry_run:
         for it in items:
             mark = "đã báo" if it.key in state.sent else "gấp" if it.urgent else "gộp 21:00"

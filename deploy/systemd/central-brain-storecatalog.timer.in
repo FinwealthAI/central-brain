@@ -1,0 +1,14 @@
+# Mỗi ngày (và sau khi khởi động) gửi lại danh mục luồng ghi cho comm-radar, để ví / Health đổi tool ghi (vd Health
+# tắt chế độ riêng tư) thì comm-radar theo kịp. Chạy ngay: brain-briefing store-catalog.
+[Unit]
+Description=central-brain: gửi lại danh mục dữ liệu cần lưu cho comm-radar mỗi ngày
+
+[Timer]
+OnBootSec=5min
+OnCalendar=*-*-* 06:30:00
+AccuracySec=5min
+Persistent=true
+Unit=central-brain-storecatalog.service
+
+[Install]
+WantedBy=timers.target

@@ -172,6 +172,8 @@ class FakeClient:
             return FakeResult({"messages": []})
         if tool == "list_handoff_tasks":
             return FakeResult({"tasks": []})
+        if tool == "list_store_items":
+            return FakeResult({"items": []})
         if tool == "list_broker_events":
             return FakeResult({"events": []})
         if tool == "list_trade_directives":

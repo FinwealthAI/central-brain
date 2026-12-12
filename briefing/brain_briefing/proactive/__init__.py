@@ -7,6 +7,7 @@ Bố cục (quy hoạch cho nhiều dự án con):
   rules/      một module cho mỗi dự án con, mỗi module một danh sách RULES:
                 personal.py  việc & lịch cá nhân (comm-radar, phone)
                 handoff.py   việc comm-radar tự nhận, giao trợ lý chuẩn bị (comm-radar)
+                store.py     dữ liệu cần lưu từ thư → hỏi chủ có ghi vào ví / Health (comm-radar)
                 contacts.py  tin chưa trả lời: người / chat chọn trên web comm-radar (comm-radar)
                 thp.py       THP (thp_mcp)
                 msup.py      nhà đầu tư riêng: chỉ đạo mua, bản tin sáng (comm-radar + lịch giao dịch THP)
@@ -81,7 +82,9 @@ async def run(servers: dict[str, sources.Server], settings: Any, now: datetime, 
                             connect=connect, send=send, dry_run=dry_run, remind=remind, env=env,
                             options={"cash_chats": os.environ.get("PROACTIVE_CASH_CHATS"),
                                      "handoff_url": getattr(settings, "handoff_url", ""),
-                                     "handoff_token": getattr(settings, "handoff_token", "")})
+                                     "handoff_token": getattr(settings, "handoff_token", ""),
+                                     "store_url": getattr(settings, "store_url", ""),
+                                     "store_token": getattr(settings, "store_token", "")})
 
 
 def describe(rules: list[Rule] | None = None, env: Any = None) -> str:

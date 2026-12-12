@@ -79,7 +79,8 @@ units=(central-brain-maskproxy.service central-brain-gateway.service central-bra
        central-brain-pushrelay.socket central-brain-pushrelay.service central-brain-cronwatch.service
        central-brain-cronwatch.timer central-brain-proactive.service central-brain-proactive.timer
        central-brain-aliases.service central-brain-aliases.timer central-brain-settings.service
-       central-brain-prompttune.service central-brain-prompttune.timer)
+       central-brain-prompttune.service central-brain-prompttune.timer
+       central-brain-storecatalog.service central-brain-storecatalog.timer)
 enable=(central-brain-maskproxy.service central-brain-gateway.service central-brain-guard.path central-brain-guard.timer central-brain-digest.timer
         central-brain-pushrelay.socket central-brain-cronwatch.timer central-brain-proactive.timer central-brain-aliases.timer)
 if [ -n "$(env_get PHONE_INGEST_TOKEN)" ]; then
@@ -102,6 +103,16 @@ else
   systemctl disable --now central-brain-prompttune.timer 2>/dev/null || true
   prompttune=0
   echo "! Chưa đặt COMM_RADAR_PROMPT_TOKEN (hoặc BRAIN_GEMINI_KEY): chưa bật đề xuất prompt cho comm-radar"
+fi
+
+# dữ liệu cần lưu: gửi comm-radar danh mục luồng ghi có thật của ví / Health (token chung STORE_TOKEN bên comm-radar)
+if [ -n "$(env_get COMM_RADAR_STORE_TOKEN)" ]; then
+  enable+=(central-brain-storecatalog.timer)
+  storecatalog=1
+else
+  systemctl disable --now central-brain-storecatalog.timer 2>/dev/null || true
+  storecatalog=0
+  echo "! Chưa đặt COMM_RADAR_STORE_TOKEN: chưa gửi danh mục dữ liệu cần lưu cho comm-radar"
 fi
 
 # dọn unit đã bỏ: cầu nối agy (phiên chạy lệnh trên PC), bản tin Python (nay là cron của OpenClaw)
@@ -170,6 +181,7 @@ if [ "$start" = 1 ]; then
   if [ -n "$(env_get PHONE_INGEST_TOKEN)" ]; then systemctl restart central-brain-phone.service; fi
   if [ -n "$(env_get SETTINGS_WEB_PASSWORD)" ]; then systemctl restart central-brain-settings.service; fi
   if [ "$prompttune" = 1 ]; then systemctl start central-brain-prompttune.timer; fi
+  if [ "$storecatalog" = 1 ]; then systemctl start central-brain-storecatalog.timer; fi
   systemctl stop central-brain-pushrelay.service 2>/dev/null || true
   systemctl restart central-brain-pushrelay.socket
   systemctl restart central-brain-maskproxy.service

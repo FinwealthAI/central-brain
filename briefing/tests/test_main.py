@@ -21,7 +21,7 @@ def run(monkeypatch, env):
 def test_check_tokens_flags_write_tools(run, servers_inproc, capsys):
     assert run("check-tokens") == 1
     out = capsys.readouterr().out
-    assert "✓ comm-radar: 8 tool, đều chỉ đọc; đủ 8 tool bản tin / nhắc chủ động cần" in out
+    assert "✓ comm-radar: 9 tool, đều chỉ đọc; đủ 9 tool bản tin / nhắc chủ động cần" in out
     assert "✗ private-finance: token mở 2 tool GHI: propose_transaction, rename_account" in out
     assert "– finwealth: chưa cấu hình, bỏ qua" in out
 

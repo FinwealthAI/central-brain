@@ -136,6 +136,14 @@ việc bạn đã duyệt; bạn tự bấm "Dùng bản này". Mỗi gói lỗi
 cho `COMM_RADAR_PROMPT_TOKEN` ở đây và `PROMPT_TUNE_TOKEN` bên comm-radar, có `BRAIN_GEMINI_KEY`, rồi chạy lại
 `sudo deploy/install-units.sh`. Dịch vụ chỉ ra mạng tới máy này (comm-radar 8710, trạm che tên 8730).
 
+**Dữ liệu cần lưu từ thư** (`brain-briefing store-catalog`, timer mỗi ngày + loại nhắc chủ động `store`): comm-radar
+đọc thư tìm số liệu nên ghi vào ví hay Health (biến động số dư, sao kê, giá trị bảo hiểm, kết quả khám), nhưng chỉ cho
+các luồng ghi có thật. `store-catalog` liệt kê tool GHI mà ví và Health khai báo qua MCP (chỉ `tools/list`, không gọi
+tool), giữ luồng có đủ tool ghi + tool chốt và nằm trong `write_tools` của sources.toml, rồi gửi danh mục sang comm-radar.
+Nhắc chủ động đọc mục mới qua MCP `list_store_items`, hỏi bạn trong tin tối kèm câu gõ sẵn; bạn gõ thì trợ lý mới đề
+xuất ghi (propose_… / prepare_import) và chỉ chốt khi bạn duyệt thẻ. Bật: cùng một chuỗi ngẫu nhiên ≥ 24 ký tự cho
+`COMM_RADAR_STORE_TOKEN` ở đây và `STORE_TOKEN` bên comm-radar, rồi chạy lại `sudo deploy/install-units.sh`.
+
 **Lịch, lời nhắc, sức khoẻ khi iPhone khoá** (`brain-briefing phone-serve`, 127.0.0.1:8720): Phím tắt iPhone đẩy dữ
 liệu lên lúc đang mở khoá ([hướng dẫn](docs/phim-tat-iphone.md)), cộng Google Calendar qua iCal bí mật. Agent chỉ đọc
 lịch + lời nhắc (`phone__get_agenda`); số sức khoẻ không qua LLM — code tự gửi vào App.

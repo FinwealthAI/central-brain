@@ -244,6 +244,7 @@ def parser() -> argparse.ArgumentParser:
     sub.add_parser("settings-serve", help="trang cài đặt nhắc chủ động (127.0.0.1:8740, cần SETTINGS_WEB_PASSWORD)")
     sub.add_parser("cron-notify", help="báo iPhone khi tác vụ định kỳ OpenClaw vừa gửi tin")
     sub.add_parser("prompt-tune", help="nhờ Gemini (qua trạm che tên) đề xuất prompt trích việc cho comm-radar")
+    sub.add_parser("store-catalog", help="gửi comm-radar danh mục luồng ghi có thật của ví / Health (dữ liệu cần lưu)")
     pa = sub.add_parser("proactive", help="nhắc chủ động từ các dự án con (danh mục: --list)")
     pa.add_argument("--dry-run", action="store_true", help="in các mục tìm được, không gửi, không ghi trạng thái")
     pa.add_argument("--list", action="store_true", help="in danh mục loại nhắc (nguồn, lịch xét, điều kiện) rồi thoát")
@@ -275,6 +276,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "prompt-tune":
             from . import prompttune
             return prompttune.run(os.environ, settings.notify_dir)
+        if args.command == "store-catalog":
+            from . import storeflows
+            servers, _ = sources.load(settings.sources)
+            return anyio.run(storeflows.run, os.environ, servers)
         if args.command == "digest":
             return _digest(settings, dry_run=args.dry_run)
         if args.command == "check-tokens":

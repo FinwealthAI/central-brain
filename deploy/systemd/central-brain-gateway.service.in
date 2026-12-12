@@ -26,6 +26,8 @@ Environment=OPENCLAW_DISABLE_CRON_HOST_EXECUTION=1
 UnsetEnvironment=SETTINGS_WEB_PASSWORD
 # token đề xuất prompt cho comm-radar: chỉ dịch vụ prompt-tune dùng
 UnsetEnvironment=COMM_RADAR_PROMPT_TOKEN
+# token dữ liệu cần lưu: chỉ store-catalog và nhắc chủ động dùng (đổi trạng thái mục bên comm-radar)
+UnsetEnvironment=COMM_RADAR_STORE_TOKEN
 # plugin alias-guard: bảng bí danh (thư mục gắn chỉ đọc bên dưới) + nơi tìm thư viện yaml của OpenClaw
 Environment=CENTRAL_BRAIN_ALIASES=@ALIASES@ OPENCLAW_ENTRY=@OPENCLAW@/openclaw.mjs
 # thông báo iPhone: ios-push-relay.openclaw.ai → trạm chuyển tiếp cục bộ 127.0.0.2 (deploy/pushrelay.py). /etc/hosts riêng
