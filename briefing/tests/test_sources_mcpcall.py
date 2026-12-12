@@ -20,13 +20,16 @@ def test_repo_sources_toml_is_valid():
     assert {n: sorted(s.write_tools) for n, s in servers.items() if s.write_tools} == {
         "thp-write": ["add_plan_order", "cancel_plan_order", "confirm_plan_order_done", "record_monthly_fees",
                       "run_daily_report", "run_msup_plan_image", "run_msup_report", "set_receive_date"],
-        "health-write": ["commit_import", "discard_import", "extract_document", "prepare_import", "set_insurance",
-                         "set_nutrition", "update_claim"],
+        "health-write": ["commit_import", "discard_import", "extract_document", "prepare_import", "set_nutrition",
+                         "update_claim"],
         "private-finance-write": ["confirm_proposal", "discard_proposal", "propose_card_config",
                                   "propose_card_statement", "propose_delete_transactions", "propose_goal_breakdown",
-                                  "propose_goal_entry", "propose_insurance_claim", "propose_insurance_value",
+                                  "propose_goal_entry", "propose_insurance_value",
                                   "propose_transactions", "propose_update_transactions"],
     }
+    # bảo hiểm chỉ ghi ở một nơi: không agent nào ghi được cùng loại dữ liệu ở cả hai sổ
+    all_writes = {t for s in servers.values() for t in s.write_tools}
+    assert not {"set_insurance", "propose_insurance_claim"} & all_writes
     assert briefs["morning"] and briefs["weekly"]
     assert not any(s.configured for s in servers.values())  # không có token trong môi trường test
 
