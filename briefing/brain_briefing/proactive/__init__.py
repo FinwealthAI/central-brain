@@ -23,6 +23,10 @@ Thêm một loại nhắc / một dự án con:
      trả None khi chưa đủ dữ liệu (lượt sau thử lại), xét xong thì ctx.mark_today(kind) nếu chỉ xét một lần mỗi ngày.
   4. Nếu cần chủ làm gì, tin ghi sẵn câu để chủ gõ; mọi lệnh ghi đi qua agent + thẻ duyệt, nhắc chủ động không ghi.
 
+Nơi nhận (central-brain là nơi báo duy nhất): mỗi loại nhắc đi phiên chat (mặc định, luôn dùng cho tin có gợi ý /
+câu gõ sẵn) hoặc Lời nhắc iPhone (lời nhắc thường, vd việc sắp tới hạn) nếu đã cấu hình COMM_RADAR_REMIND_TOKEN; chưa
+cấu hình hoặc gửi lỗi thì đi phiên chat. Đổi: PROACTIVE_ROUTES="deadline=chat".
+
 Hạn chế làm phiền: giờ yên lặng (mặc định 22:00–07:00) giữ tin gấp tới hết giờ yên lặng rồi gửi một tin gộp; tối đa
 N tin gấp mỗi ngày (mặc định 8; mỗi lượt các mục cùng tiêu đề gộp một tin, khác tiêu đề thì tách tin), quá thì dồn
 vào tin gộp 21:00 (tiêu đề "🌙 Tin tối", bên trong chia mục theo tiêu đề). Tin tối chỉ
@@ -61,10 +65,11 @@ async def collect(servers: dict[str, sources.Server], now: datetime, state: Stat
 
 
 async def run(servers: dict[str, sources.Server], settings: Any, now: datetime, policy: Policy, to_names, *,
-              connect=None, send=None, dry_run: bool = False, rules: list[Rule] | None = None) -> int:
+              connect=None, send=None, dry_run: bool = False, rules: list[Rule] | None = None, remind=None,
+              env: dict[str, str] | None = None) -> int:
     """Một lượt: thu thập → xếp → gửi. Trả số tin đã gửi (xem engine.run)."""
     return await engine.run(servers, settings, now, policy, to_names, active_rules() if rules is None else rules,
-                            connect=connect, send=send, dry_run=dry_run,
+                            connect=connect, send=send, dry_run=dry_run, remind=remind, env=env,
                             options={"handoff_url": getattr(settings, "handoff_url", ""),
                                      "handoff_token": getattr(settings, "handoff_token", "")})
 
@@ -73,10 +78,11 @@ def describe(rules: list[Rule] | None = None) -> str:
     """Bảng danh mục loại nhắc (lệnh `brain-briefing proactive --list`)."""
     rules = RULES if rules is None else rules
     on = {r.kind for r in active_rules()}
-    rows = [f"{'loại':<17} {'nguồn':<11} {'tiêu đề':<28} {'lịch xét':<47} điều kiện"]
+    where = engine.routes(rules, os.environ)
+    rows = [f"{'loại':<17} {'nguồn':<11} {'tiêu đề':<28} {'nơi nhận':<9} {'lịch xét':<47} điều kiện"]
     for r in rules:
-        rows.append(f"{r.kind + ('' if r.kind in on else ' (tắt)'):<17} {r.source:<11} {r.title:<28} {r.when:<47} "
-                    f"{r.what}")
+        rows.append(f"{r.kind + ('' if r.kind in on else ' (tắt)'):<17} {r.source:<11} {r.title:<28} "
+                    f"{where.get(r.kind, r.route):<9} {r.when:<47} {r.what}")
     return "\n".join(rows)
 
 

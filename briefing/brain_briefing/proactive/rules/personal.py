@@ -44,7 +44,10 @@ def deadline_items(tasks: list[dict], now: datetime) -> list[Item]:
         out.append(Item(
             key=f"deadline:{t.get('id')}:{t.get('deadline')}", kind="deadline", urgent=True, until=deadline.isoformat(),
             text=f"⏰ Còn {hours} giờ {minutes:02d} phút (hạn {_hm(deadline)}): {t.get('title') or '(không tên)'}"
-                 f" — {whom}" + (f" ({where})" if where else "")))
+                 f" — {whom}" + (f" ({where})" if where else ""),
+            # cùng mã với lời nhắc comm-radar tạo khi nhận việc (iphone.py): đã có thì dịch vụ phone không tạo thêm
+            reminder={"key": f"comm-radar-{t.get('id')}", "title": str(t.get("title") or "(không tên)"),
+                      "due": deadline.isoformat(timespec="seconds"), "notes": " · ".join(x for x in (whom, where) if x)}))
     return out
 
 
@@ -203,7 +206,8 @@ async def _leftover(ctx: Ctx) -> list[Item] | None:
 
 RULES = [
     Rule("deadline", "comm-radar", "mỗi lượt", "việc (tự hứa / người khác nhờ) có hạn trong 5 giờ tới — gấp",
-         lambda ctx: [DEADLINE_STEP], _deadline, ("comm-radar.list_tasks",), title="⏰ Việc sắp tới hạn"),
+         lambda ctx: [DEADLINE_STEP], _deadline, ("comm-radar.list_tasks",), title="⏰ Việc sắp tới hạn",
+         route="reminder"),
     Rule("conflict", "phone", "mỗi lượt", "hai lịch hẹn có giờ trùng nhau (iPhone + Google) — gấp",
          lambda ctx: [AGENDA_STEP], _conflict, ("phone.get_agenda",), title="⚠️ Trùng lịch"),
     Rule("special", "phone", "mỗi lượt", "sinh nhật / giỗ / kỷ niệm trong lịch, trước 3 ngày — tin tối",

@@ -522,3 +522,63 @@ def test_handoff_rule_in_full_run(monkeypatch, tmp_path):
                                     send=send, rules=rules))
     assert posted == [(31, "claimed")]
     assert sent and sent[0][0] == proactive.BATCH_TITLE and "#31" in sent[0][1]   # không gấp: vào tin tối
+
+
+# ------------------------------------------------------------------ nơi nhận: phiên chat / Lời nhắc iPhone
+
+
+def test_routes_defaults_and_override():
+    from brain_briefing.proactive import engine
+    from brain_briefing.proactive.core import parse_routes
+    assert parse_routes("deadline=chat, unanswered=reminder,bad=xx,=chat") == {"deadline": "chat",
+                                                                             "unanswered": "reminder"}
+    rules = proactive.RULES
+    assert engine.routes(rules, {})["deadline"] == "reminder" and engine.routes(rules, {})["conflict"] == "chat"
+    assert engine.routes(rules, {"PROACTIVE_ROUTES": "deadline=chat,khong-co=reminder"})["deadline"] == "chat"
+    assert "khong-co" not in engine.routes(rules, {"PROACTIVE_ROUTES": "khong-co=reminder"})
+    # chưa cấu hình Lời nhắc iPhone → không có hàm gửi (mọi tin đi phiên chat)
+    assert engine.remind_sender(SimpleNamespace()) is None
+    assert engine.remind_sender(SimpleNamespace(remind_token="r" * 32, phone_listen="127.0.0.1:8720")) is not None
+
+
+def _route_run(tmp_path, remind, env=None):
+    calls, sent, reminders = [], [], []
+
+    @asynccontextmanager
+    async def connect(server, timeout):
+        yield FakeClient(server, calls)
+
+    async def send(text, title=""):
+        sent.append(title)
+
+    async def rem(payload):
+        if remind == "fail":
+            raise OSError("phone tắt")
+        reminders.append(payload)
+
+    to_names = lambda text: text.replace("KH-A", "Anh Hùng")  # noqa: E731
+    n = anyio.run(lambda: proactive.run(servers(), SimpleNamespace(notify_dir=tmp_path), at(15, 2), proactive.Policy(),
+                                        to_names, connect=connect, send=send,
+                                        remind=None if remind is None else rem, env=env or {}))
+    return n, sent, reminders
+
+
+def test_deadline_goes_to_iphone_reminders_when_configured(tmp_path):
+    n, sent, reminders = _route_run(tmp_path, "ok")
+    assert "⏰ Việc sắp tới hạn" not in sent and "⚠️ Trùng lịch" in sent      # gợi ý (trùng lịch) vẫn vào chat
+    assert len(reminders) == 1 and n == 2
+    r = reminders[0]
+    assert r["key"].startswith("comm-radar-") and "Anh Hùng" in r["title"] and "KH-A" not in r["title"]
+    assert r["due"].startswith("2026-12-10T")                                # hạn của việc, có múi giờ
+    # lượt sau không tạo lại
+    n2, sent2, reminders2 = _route_run(tmp_path, "ok")
+    assert reminders2 == [] and n2 == 0
+
+
+def test_reminder_failure_or_not_configured_falls_back_to_chat(tmp_path):
+    _n, sent, reminders = _route_run(tmp_path / "a", "fail")
+    assert "⏰ Việc sắp tới hạn" in sent and reminders == []
+    _n, sent, _r = _route_run(tmp_path / "b", None)
+    assert "⏰ Việc sắp tới hạn" in sent
+    _n, sent, reminders = _route_run(tmp_path / "c", "ok", {"PROACTIVE_ROUTES": "deadline=chat"})
+    assert "⏰ Việc sắp tới hạn" in sent and reminders == []
