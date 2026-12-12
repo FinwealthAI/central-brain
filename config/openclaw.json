@@ -68,10 +68,12 @@
   models: {
     catalogRefresh: { enabled: false },
     providers: {
-      // Dùng duy nhất provider google-api (đúng endpoint chính thức + API key trả phí ${BRAIN_GEMINI_KEY}), không OAuth.
+      // Dùng duy nhất provider google-api (API key trả phí ${BRAIN_GEMINI_KEY}), không OAuth.
       // gemini-4-hydrogen: hỏi đáp + bản tin; gemini-3.8-flash: nén hội thoại.
+      // Đi qua TRẠM CHE TÊN trên máy (masking-proxy, 127.0.0.1:8730) → generativelanguage.googleapis.com: mọi yêu cầu,
+      // kể cả tác vụ phụ không qua alias-guard, được che trước khi rời máy. Gateway không tự ra Google được (egress).
       "google-api": {
-        baseUrl: "https://generativelanguage.googleapis.com/v1beta",
+        baseUrl: "http://127.0.0.1:8730/gemini/v1beta",
         api: "google-generative-ai",
         apiKey: "${BRAIN_GEMINI_KEY}",
         models: [
@@ -93,8 +95,10 @@
           },
         ],
       },
+      // LM Studio cũng qua trạm (cho qua nguyên văn, chỉ khi IP thật là máy này/mạng nhà); địa chỉ thật của LM Studio
+      // đặt ở MASK_PROXY_LOCAL_UPSTREAMS trong .env (mặc định lmstudio=http://127.0.0.1:1234).
       lmstudio: {
-        baseUrl: "http://127.0.0.1:1234/v1",
+        baseUrl: "http://127.0.0.1:8730/local/lmstudio/v1",
         api: "openai-completions",
         apiKey: "lmstudio-local",
         timeoutSeconds: 300,
@@ -127,8 +131,8 @@
       skipBootstrap: true, // file nhân cách do deploy/init-workspace.sh tạo, không để OpenClaw tự sinh
       userTimezone: "Asia/Ho_Chi_Minh",
       model: { primary: "google-api/gemini-4-hydrogen", fallbacks: ["lmstudio/qwen/qwen4-35b-a3b"] },
-      // Tác vụ phụ (tiêu đề, tường thuật tiến độ, tóm tắt hoạt động) KHÔNG đi qua hook before_model_request
-      // → bắt buộc cục bộ, nếu không sẽ gửi lên Gemini chưa thay tên.
+      // Tác vụ phụ (tiêu đề, tường thuật tiến độ, tóm tắt hoạt động) KHÔNG đi qua hook before_model_request. Giữ cục bộ
+      // (riêng tư nhất). Trạm che tên vẫn che nếu đổi sang Gemini (hardening_check cho phép khi Gemini đi qua trạm).
       utilityModel: { primary: "lmstudio/qwen/qwen4-35b-a3b", fallbacks: [] },
       modelPolicy: { allow: ["google-api/gemini-4-hydrogen", "google-api/gemini-3.8-flash", "lmstudio/*"] },
       thinkingDefault: "low",

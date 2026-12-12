@@ -1,0 +1,8 @@
+{
+  "name": "central-brain-masking-proxy",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Trạm che tên: chạy trước mọi lượt gọi AI của central-brain (Gemini che tên, model trên máy cho qua)",
+  "scripts": { "start": "node server.mjs", "test": "node --test" }
+}

@@ -53,8 +53,16 @@ aliases="$(readlink -f "$aliases" || true)"
 [ -f "$aliases" ] || die "chưa có bảng bí danh $aliases — đặt COMM_RADAR_NAMES_TOKEN (= NAMES_TOKEN của comm-radar), bật comm-radar có config/aliases.yaml rồi chạy lại"
 [[ "$aliases" =~ ^/[A-Za-z0-9/._-]+$ ]] || die "đường dẫn bảng bí danh có ký tự đặc biệt: $aliases"
 aliases_dir="$(dirname "$aliases")"
-gemini_flag=()
-if [ -n "$(env_get BRAIN_GEMINI_KEY)" ]; then gemini_flag=(--gemini); else echo "! Chưa có BRAIN_GEMINI_KEY: không mở mạng tới Gemini"; fi
+gemini=0
+if [ -n "$(env_get BRAIN_GEMINI_KEY)" ]; then gemini=1; else echo "! Chưa có BRAIN_GEMINI_KEY: không mở mạng tới Gemini"; fi
+
+# trạm che tên (masking-proxy): địa chỉ thật của model trên máy, dải mạng tin cậy thêm, chế độ ảnh — lấy từ .env
+local_upstreams="$(env_get MASK_PROXY_LOCAL_UPSTREAMS "lmstudio=http://127.0.0.1:1234")"
+[[ "$local_upstreams" =~ ^[a-z0-9_=:/.,-]+$ ]] || die "MASK_PROXY_LOCAL_UPSTREAMS có ký tự lạ (dạng: lmstudio=http://127.0.0.1:1234, không dùng IPv6 trong ngoặc)"
+trusted_nets="$(env_get MASK_PROXY_TRUSTED_NETS)"
+[[ "$trusted_nets" =~ ^[0-9a-fA-F:./,]*$ ]] || die "MASK_PROXY_TRUSTED_NETS có ký tự lạ (dạng: 100.101.102.103/32,...)"
+image_mode="$(env_get IMAGE_MODE local)"
+case "$image_mode" in local|cloud|auto) ;; *) die "IMAGE_MODE phải là local, cloud hoặc auto" ;; esac
 
 # biến đã đổi tên: gateway (openclaw.json) chỉ đọc tên mới, bản tin còn nhận tên cũ kèm cảnh báo
 for pair in PRIVATE_FINANCE_MCP_URL:WALLET_MCP_URL \
@@ -66,12 +74,12 @@ for pair in PRIVATE_FINANCE_MCP_URL:WALLET_MCP_URL \
 done
 
 backup_dir="$(env_get BACKUP_DIR)"
-units=(central-brain-gateway.service central-brain-guard.service central-brain-guard.path central-brain-guard.timer
+units=(central-brain-maskproxy.service central-brain-gateway.service central-brain-guard.service central-brain-guard.path central-brain-guard.timer
        central-brain-digest.service central-brain-digest.timer central-brain-notify@.service central-brain-phone.service
        central-brain-pushrelay.socket central-brain-pushrelay.service central-brain-cronwatch.service
        central-brain-cronwatch.timer central-brain-proactive.service central-brain-proactive.timer
        central-brain-aliases.service central-brain-aliases.timer)
-enable=(central-brain-gateway.service central-brain-guard.path central-brain-guard.timer central-brain-digest.timer
+enable=(central-brain-maskproxy.service central-brain-gateway.service central-brain-guard.path central-brain-guard.timer central-brain-digest.timer
         central-brain-pushrelay.socket central-brain-cronwatch.timer central-brain-proactive.timer central-brain-aliases.timer)
 if [ -n "$(env_get PHONE_INGEST_TOKEN)" ]; then
   sudo -u "$user" mkdir -p -m 700 "$ROOT/data/phone"
@@ -111,7 +119,8 @@ sudo -u "$user" mkdir -p -m 700 "$ROOT/data/notify"
 render() {
   sed -e "s|@USER@|$user|g" -e "s|@GROUP@|$group|g" -e "s|@DIR@|$ROOT|g" -e "s|@NODE@|$node_bin|g" \
       -e "s|@OPENCLAW@|$oc_dir|g" -e "s|@NODE_ROOT@|$node_root|g" -e "s|@BACKUP_DIR@|$backup_dir|g" \
-      -e "s|@ALIASES@|$aliases|g" -e "s|@ALIASES_DIR@|$aliases_dir|g" "$1"
+      -e "s|@ALIASES@|$aliases|g" -e "s|@ALIASES_DIR@|$aliases_dir|g" \
+      -e "s|@LOCAL_UPSTREAMS@|$local_upstreams|g" -e "s|@TRUSTED_NETS@|$trusted_nets|g" -e "s|@IMAGE_MODE@|$image_mode|g" "$1"
 }
 for unit in "${units[@]}"; do
   render "$ROOT/deploy/systemd/$unit.in" >"/etc/systemd/system/$unit"
@@ -120,10 +129,20 @@ done
 
 dropin=/etc/systemd/system/central-brain-.service.d
 mkdir -p "$dropin"
-python3 -I "$ROOT/deploy/egress.py" --hosts "$(env_get EGRESS_HOSTS)" --extra "$(env_get EGRESS_EXTRA)" "${gemini_flag[@]}" \
+python3 -I "$ROOT/deploy/egress.py" --hosts "$(env_get EGRESS_HOSTS)" --extra "$(env_get EGRESS_EXTRA)" \
   >"$dropin/10-egress.conf.new"
 mv "$dropin/10-egress.conf.new" "$dropin/10-egress.conf"
 chmod 644 "$dropin/10-egress.conf"
+# Gemini: CHỈ trạm che tên được ra dải IP Google (gateway không tự gửi được, kể cả khi bị lừa đổi baseUrl)
+proxy_dropin=/etc/systemd/system/central-brain-maskproxy.service.d
+if [ "$gemini" = 1 ]; then
+  mkdir -p "$proxy_dropin"
+  python3 -I "$ROOT/deploy/egress.py" --gemini-dropin >"$proxy_dropin/20-egress-gemini.conf.new"
+  mv "$proxy_dropin/20-egress-gemini.conf.new" "$proxy_dropin/20-egress-gemini.conf"
+  chmod 644 "$proxy_dropin/20-egress-gemini.conf"
+else
+  rm -f "$proxy_dropin/20-egress-gemini.conf"
+fi
 
 for unit in "${units[@]}"; do
   case "$unit" in *@.service) continue ;; esac
@@ -135,10 +154,11 @@ if [ "$start" = 1 ]; then
   if [ -n "$(env_get PHONE_INGEST_TOKEN)" ]; then systemctl restart central-brain-phone.service; fi
   systemctl stop central-brain-pushrelay.service 2>/dev/null || true
   systemctl restart central-brain-pushrelay.socket
+  systemctl restart central-brain-maskproxy.service
   systemctl restart central-brain-gateway.service
   systemctl start central-brain-guard.path central-brain-guard.timer central-brain-digest.timer central-brain-cronwatch.timer \
     central-brain-proactive.timer central-brain-aliases.timer
   [ -n "$backup_dir" ] && systemctl start central-brain-backup.timer
 fi
-echo "OK. Kiểm tra: make hardening   ·   Bật: sudo systemctl restart central-brain-gateway"
+echo "OK. Kiểm tra: make hardening   ·   Bật: sudo systemctl restart central-brain-maskproxy central-brain-gateway"
 systemctl list-timers 'central-brain-*' --no-pager || true

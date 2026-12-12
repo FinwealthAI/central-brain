@@ -4,6 +4,7 @@
 #   api.telegram.org phải BỊ CHẶN (đã bỏ Telegram hoàn toàn)
 #   tên miền đầu tiên trong EGRESS_HOSTS (nếu đưa vào làm tham số $1) phải QUA ĐƯỢC
 #   vd: deploy/egress-test.sh api.vi-du.com
+#   generativelanguage.googleapis.com phải BỊ CHẶN (chỉ trạm che tên central-brain-maskproxy được ra Gemini)
 set -uo pipefail
 user="$(id -un)"
 probe() {
@@ -30,5 +31,11 @@ if [ -n "${1:-}" ]; then
     echo "✗ $1 bị chặn — kiểm EGRESS_HOSTS trong .env rồi chạy lại sudo deploy/install-units.sh"
     fail=1
   fi
+fi
+if code="$(probe d https://generativelanguage.googleapis.com/)"; then
+  echo "✗ Gemini KHÔNG bị chặn với dịch vụ thường (HTTP $code) — gateway có thể bỏ qua trạm che tên; chạy lại sudo deploy/install-units.sh"
+  fail=1
+else
+  echo "✓ Gemini bị chặn với dịch vụ thường (chỉ trạm che tên được ra)"
 fi
 exit "$fail"
