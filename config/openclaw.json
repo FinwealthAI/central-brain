@@ -254,9 +254,9 @@
         },
       },
       "private-finance": {
-        url: "${PRIVATE_FINANCE_MCP_URL}",
+        url: "${WALLET_MCP_URL}",
         transport: "streamable-http",
-        headers: { Authorization: "Bearer ${PRIVATE_FINANCE_MCP_TOKEN}" },
+        headers: { Authorization: "Bearer ${WALLET_MCP_TOKEN}" },
         requestTimeoutMs: 30000,
         toolFilter: {
           include: [
@@ -346,9 +346,9 @@
       // Ví cá nhân GHI (WalletUIClone, cùng URL với "private-finance", token tạo bằng mcp-admin.js --write --privacy off): đề xuất ghi sổ rồi xác nhận.
       // Server "private-finance" ở trên vẫn dùng token chỉ đọc cho bản tin. propose_* và confirm_proposal đều hiện thẻ duyệt.
       "private-finance-write": {
-        url: "${PRIVATE_FINANCE_MCP_URL}",
+        url: "${WALLET_MCP_URL}",
         transport: "streamable-http",
-        headers: { Authorization: "Bearer ${PRIVATE_FINANCE_WRITE_MCP_TOKEN}" },
+        headers: { Authorization: "Bearer ${WALLET_WRITE_MCP_TOKEN}" },
         requestTimeoutMs: 30000,
         toolFilter: {
           include: [

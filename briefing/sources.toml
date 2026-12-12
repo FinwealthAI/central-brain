@@ -13,8 +13,8 @@ url = "https://finwealth.vn/api/mcp/"
 token_env = "FINWEALTH_VN_MCP_TOKEN"
 
 [servers.private-finance]
-url_env = "PRIVATE_FINANCE_MCP_URL"
-token_env = "PRIVATE_FINANCE_MCP_TOKEN"
+url_env = "WALLET_MCP_URL"
+token_env = "WALLET_MCP_TOKEN"
 
 [servers.health]
 url_env = "HEALTH_MCP_URL"
@@ -47,8 +47,8 @@ write_tools = [
 ]
 
 [servers.private-finance-write]
-url_env = "PRIVATE_FINANCE_MCP_URL"
-token_env = "PRIVATE_FINANCE_WRITE_MCP_TOKEN"
+url_env = "WALLET_MCP_URL"
+token_env = "WALLET_WRITE_MCP_TOKEN"
 write_tools = [
   "propose_transactions", "propose_update_transactions", "propose_delete_transactions",
   "propose_card_config", "propose_card_statement", "propose_insurance_value", "propose_insurance_claim",

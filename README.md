@@ -19,7 +19,7 @@ Không có `BRAIN_GEMINI_KEY` thì chạy hoàn toàn bằng LM Studio.
 |---|---|---|
 | comm-radar | 127.0.0.1:8710/mcp | việc người khác giao qua Telegram/WhatsApp/Zalo |
 | finwealth | https://finwealth.vn/api/mcp/ | bản tin, thị trường, danh mục |
-| private-finance | Tailscale :8090/mcp | ví cá nhân: sắp đến hạn, thẻ, ngân sách, nợ, mục tiêu |
+| private-finance | Tailscale :8090/mcp | ví cá nhân (repo home-wallet): sắp đến hạn, thẻ, ngân sách, nợ, mục tiêu |
 | health | Tailscale :8765/mcp | hồ sơ sức khoẻ gia đình (ẩn danh) |
 | thp | Tailscale :8770/mcp (máy chủ chạy THP) | Trợ lý danh mục: việc cần xử lý với khách, sự kiện, sở hữu ≥ 5% |
 | thp-write | Tailscale :8771/mcp (máy chủ chạy THP) | GHI vào THP qua dashboard: ngày CP về, phí lưu ký / lãi margin, chạy báo cáo — thẻ duyệt mỗi lần |
@@ -32,8 +32,13 @@ central-brain). Giai đoạn 1 (12/2026): central-brain vẫn dùng token chỉ 
 + đổi sang token có quyền ghi; mỗi lần gọi vẫn qua thẻ duyệt. `make tokens` từ chối token thấy tool ghi, trừ
 tool khai báo tường minh trong `write_tools` của server đó ở `briefing/sources.toml` (hiện `thp-write`,
 `health-write`, `private-finance-write`; hai server sau dùng chung URL với server đọc, chỉ khác token
-`HEALTH_WRITE_MCP_TOKEN` / `PRIVATE_FINANCE_WRITE_MCP_TOKEN`);
+`HEALTH_WRITE_MCP_TOKEN` / `WALLET_WRITE_MCP_TOKEN`);
 `hardening_check` đòi mọi tool ghi trong `toolFilter.include` đều đã khai báo ở đó.
+
+Repo ví đổi tên `private_finance` → `home-wallet`, nên biến của nó là `WALLET_MCP_URL`, `WALLET_MCP_TOKEN`,
+`WALLET_WRITE_MCP_TOKEN` (tên cũ `PRIVATE_FINANCE_*` bản tin còn nhận kèm cảnh báo; gateway chỉ đọc tên mới nên
+`install-units.sh` dừng nếu `.env` còn tên cũ mà thiếu tên mới). Tên server MCP `private-finance` /
+`private-finance-write` giữ nguyên, vì agent, skill và alias-guard gọi tool theo tiền tố `private-finance__`.
 
 Bật MCP ghi THP: trên máy chủ THP đặt `THP_MCP_WRITE_TOKEN`, `DASHBOARD_SERVICE_TOKEN` (khác nhau, `openssl rand -hex 32`),
 `THP_MCP_DASHBOARD_URL`, `THP_MCP_WRITE_BIND` vào `.env` của THP → `./scripts/dashboard.sh restart` →

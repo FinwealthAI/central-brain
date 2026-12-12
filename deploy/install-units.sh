@@ -56,9 +56,14 @@ aliases_dir="$(dirname "$aliases")"
 gemini_flag=()
 if [ -n "$(env_get BRAIN_GEMINI_KEY)" ]; then gemini_flag=(--gemini); else echo "! Chưa có BRAIN_GEMINI_KEY: không mở mạng tới Gemini"; fi
 
-if [ -n "$(env_get FINWEALTH_MCP_TOKEN)" ] && [ -z "$(env_get FINWEALTH_VN_MCP_TOKEN)" ]; then
-  die "FINWEALTH_MCP_TOKEN đã đổi tên: đổi thành FINWEALTH_VN_MCP_TOKEN trong .env (gateway chỉ đọc tên mới)"
-fi
+# biến đã đổi tên: gateway (openclaw.json) chỉ đọc tên mới, bản tin còn nhận tên cũ kèm cảnh báo
+for pair in FINWEALTH_MCP_TOKEN:FINWEALTH_VN_MCP_TOKEN PRIVATE_FINANCE_MCP_URL:WALLET_MCP_URL \
+            PRIVATE_FINANCE_MCP_TOKEN:WALLET_MCP_TOKEN PRIVATE_FINANCE_WRITE_MCP_TOKEN:WALLET_WRITE_MCP_TOKEN; do
+  old="${pair%%:*}" new="${pair#*:}"
+  if [ -n "$(env_get "$old")" ] && [ -z "$(env_get "$new")" ]; then
+    die "$old đã đổi tên: đổi thành $new trong .env (gateway chỉ đọc tên mới)"
+  fi
+done
 
 backup_dir="$(env_get BACKUP_DIR)"
 units=(central-brain-gateway.service central-brain-guard.service central-brain-guard.path central-brain-guard.timer

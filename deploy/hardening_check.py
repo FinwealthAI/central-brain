@@ -25,6 +25,7 @@ from typing import Any
 from brain_briefing.net import is_private_url
 from brain_briefing.mcpcall import WRITE_NAME
 from brain_briefing.settings import load_env_file, parse_env_file
+from brain_briefing.sources import RENAMED_ENV
 
 ROOT = Path(__file__).resolve().parent.parent
 MISSING = object()
@@ -129,8 +130,9 @@ def load_env(rep: Report) -> dict[str, str]:
     rep.check(not provider, ".env không có biến kiểu nhà cung cấp model",
               f".env có {', '.join(provider)} — OpenClaw đọc biến dạng này để tự bật provider (vd OLLAMA_BASE_URL → "
               "ollama-cloud); xoá hoặc đổi tên")
-    rep.check(not env.get("FINWEALTH_MCP_TOKEN", "").strip(), ".env không còn tên cũ FINWEALTH_MCP_TOKEN",
-              ".env còn FINWEALTH_MCP_TOKEN: đổi thành FINWEALTH_VN_MCP_TOKEN (gateway chỉ đọc tên mới)")
+    for old, new in RENAMED_ENV.items():
+        rep.check(not env.get(old, "").strip(), f".env không còn tên cũ {old}",
+                  f".env còn {old}: đổi thành {new} (gateway chỉ đọc tên mới)")
     gemini = env.get("BRAIN_GEMINI_KEY", "")
     if gemini:
         rep.check(bool(GEMINI_KEY.fullmatch(gemini)), "BRAIN_GEMINI_KEY đúng dạng khoá Gemini API",
@@ -445,7 +447,7 @@ def check_sources_match(rep: Report, cfg: Any, sources_path: Path = ROOT / "brie
 
 
 def check_resolved_urls(rep: Report, env: dict[str, str], url_vars: set[str] | None = None) -> None:
-    keys = (url_vars or set()) | {"PRIVATE_FINANCE_MCP_URL", "HEALTH_MCP_URL", "THP_MCP_URL"}
+    keys = (url_vars or set()) | {"WALLET_MCP_URL", "HEALTH_MCP_URL", "THP_MCP_URL"}
     keys |= {k for k in env if k.endswith("_MCP_URL")}
     for key in sorted(keys):
         url = env.get(key, "")

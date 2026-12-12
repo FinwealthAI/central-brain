@@ -48,19 +48,33 @@ def _str(raw: Mapping[str, Any], key: str, where: str) -> str:
     return value.strip()
 
 
-# Biến token đã đổi tên: tên mới → tên cũ còn nhận trong một phiên bản (kèm cảnh báo).
-# FINWEALTH_MCP_TOKEN ở private_finance là token MCP của ví, ở đây từng là token finwealth.vn: đặt chung một file
-# env là dễ gửi nhầm token ví ra ngoài.
-RENAMED_TOKENS = {"FINWEALTH_VN_MCP_TOKEN": "FINWEALTH_MCP_TOKEN"}
+# Biến đã đổi tên: tên mới → tên cũ còn nhận trong một phiên bản (kèm cảnh báo).
+# - FINWEALTH_MCP_TOKEN ở ví là token MCP của ví, ở đây từng là token finwealth.vn: đặt chung một file env là dễ gửi
+#   nhầm token ví ra ngoài.
+# - PRIVATE_FINANCE_* → WALLET_*: dự án ví đổi tên private_finance → home-wallet.
+RENAMED_ENV = {
+    "FINWEALTH_VN_MCP_TOKEN": "FINWEALTH_MCP_TOKEN",
+    "WALLET_MCP_URL": "PRIVATE_FINANCE_MCP_URL",
+    "WALLET_MCP_TOKEN": "PRIVATE_FINANCE_MCP_TOKEN",
+    "WALLET_WRITE_MCP_TOKEN": "PRIVATE_FINANCE_WRITE_MCP_TOKEN",
+}
+RENAMED_TOKENS = RENAMED_ENV  # tên cũ của bảng, giữ cho mã/test đang dùng
 
 
-def _token(env: Mapping[str, str], name: str) -> str:
+def _env_value(env: Mapping[str, str], name: str, warned: set[str] | None = None) -> str:
     value = env.get(name, "")
-    old = RENAMED_TOKENS.get(name)
+    old = RENAMED_ENV.get(name)
     if not value.strip() and old and env.get(old, "").strip():
-        print(f"! {old} đã đổi tên thành {name}: đổi trong .env (bản sau bỏ tên cũ)", file=sys.stderr)
+        if warned is None or old not in warned:
+            print(f"! {old} đã đổi tên thành {name}: đổi trong .env (bản sau bỏ tên cũ)", file=sys.stderr)
+            if warned is not None:
+                warned.add(old)
         return env[old]
     return value
+
+
+def _token(env: Mapping[str, str], name: str, warned: set[str] | None = None) -> str:
+    return _env_value(env, name, warned)
 
 
 def load(path: Path, env: Mapping[str, str] | None = None) -> tuple[dict[str, Server], dict[str, list[Step]]]:
@@ -71,11 +85,12 @@ def load(path: Path, env: Mapping[str, str] | None = None) -> tuple[dict[str, Se
         raise SourceError(f"không đọc được {path}: {exc}") from exc
 
     servers: dict[str, Server] = {}
+    warned: set[str] = set()
     for name, raw in (data.get("servers") or {}).items():
         if not isinstance(raw, dict):
             raise SourceError(f"servers.{name} phải là bảng")
-        url = raw.get("url") or env.get(raw.get("url_env") or "", "")
-        token = _token(env, raw.get("token_env") or "")
+        url = raw.get("url") or _env_value(env, raw.get("url_env") or "", warned)
+        token = _token(env, raw.get("token_env") or "", warned)
         if raw.get("enabled", True) is False:
             url = ""
         writes = raw.get("write_tools") or []

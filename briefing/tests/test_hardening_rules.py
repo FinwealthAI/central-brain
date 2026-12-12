@@ -70,7 +70,7 @@ def test_repo_config_matches_repo_sources():
     cfg = {"mcp": {"servers": {n: {"url": u, "headers": {"Authorization": f"Bearer ${{{a}}}"}}
                                for n, u, a in zip(names, urls, auths)}}}
     assert _run(cfg, ROOT / "briefing" / "sources.toml") == 0
-    assert hc.mcp_url_vars(cfg) >= {"PRIVATE_FINANCE_MCP_URL", "HEALTH_MCP_URL", "THP_MCP_URL"}
+    assert hc.mcp_url_vars(cfg) >= {"WALLET_MCP_URL", "HEALTH_MCP_URL", "THP_MCP_URL"}
 
 
 def test_repo_config_has_no_write_verb_deny_list():

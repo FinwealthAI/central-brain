@@ -138,3 +138,25 @@ def test_renamed_finwealth_token_falls_back_with_warning(tmp_path, capsys):
     servers, _ = sources.load(f, {"FINWEALTH_MCP_TOKEN": "cu", "FINWEALTH_VN_MCP_TOKEN": "moi"})
     assert servers["finwealth"].token == "moi"
     assert capsys.readouterr().err == ""
+
+
+def test_renamed_wallet_env_falls_back_with_one_warning(tmp_path, capsys):
+    """Ví đổi tên private_finance → home-wallet: PRIVATE_FINANCE_* còn nhận một phiên bản, cảnh báo mỗi tên một lần."""
+    from brain_briefing import sources
+    f = tmp_path / "s.toml"
+    f.write_text('[servers.private-finance]\nurl_env = "WALLET_MCP_URL"\ntoken_env = "WALLET_MCP_TOKEN"\n'
+                 '[servers.private-finance-write]\nurl_env = "WALLET_MCP_URL"\ntoken_env = "WALLET_WRITE_MCP_TOKEN"\n',
+                 encoding="utf-8")
+    old = {"PRIVATE_FINANCE_MCP_URL": "http://127.0.0.1:8090/mcp", "PRIVATE_FINANCE_MCP_TOKEN": "doc",
+           "PRIVATE_FINANCE_WRITE_MCP_TOKEN": "ghi"}
+    servers, _ = sources.load(f, old)
+    assert servers["private-finance"].url == servers["private-finance-write"].url == "http://127.0.0.1:8090/mcp"
+    assert (servers["private-finance"].token, servers["private-finance-write"].token) == ("doc", "ghi")
+    err = capsys.readouterr().err
+    assert err.count("PRIVATE_FINANCE_MCP_URL đã đổi tên thành WALLET_MCP_URL") == 1
+    assert "PRIVATE_FINANCE_WRITE_MCP_TOKEN đã đổi tên thành WALLET_WRITE_MCP_TOKEN" in err
+    servers, _ = sources.load(f, {**old, "WALLET_MCP_URL": "http://127.0.0.1:9/mcp", "WALLET_MCP_TOKEN": "moi",
+                                  "WALLET_WRITE_MCP_TOKEN": "moi-ghi"})
+    assert (servers["private-finance"].url, servers["private-finance"].token) == ("http://127.0.0.1:9/mcp", "moi")
+    assert servers["private-finance-write"].token == "moi-ghi"
+    assert capsys.readouterr().err == ""
