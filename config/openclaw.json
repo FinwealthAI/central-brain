@@ -275,6 +275,8 @@
             "get_records",
             "list_lab_tests",
             "get_lab_trend",
+            // Mở chứng từ gốc của một mục (mã `evidence`); ảnh/PDF chỉ khi cần và khi Health cho phép
+            "get_evidence",
             // Bảo hiểm & chi phí (chỉ đọc): hợp đồng nhân thọ/sức khoẻ kèm giá trị tài khoản theo sao kê, bồi thường, BHXH
             "list_insurance",
             "get_insurance_terms",
