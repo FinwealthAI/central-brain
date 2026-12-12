@@ -7,8 +7,9 @@ Bố cục (quy hoạch cho nhiều dự án con):
   rules/      một module cho mỗi dự án con, mỗi module một danh sách RULES:
                 personal.py  việc & lịch cá nhân (comm-radar, phone)
                 handoff.py   việc comm-radar tự nhận, giao trợ lý chuẩn bị (comm-radar)
+                contacts.py  tin chưa trả lời: người / chat chọn trên web comm-radar (comm-radar)
                 thp.py       THP (thp_mcp)
-                msup.py      nhà đầu tư riêng, TRADE_DIRECTIVE_INVESTOR (comm-radar + lịch giao dịch THP)
+                msup.py      nhà đầu tư riêng: chỉ đạo mua, bản tin sáng (comm-radar + lịch giao dịch THP)
 Xem danh mục đang chạy: `brain-briefing proactive --list`. Tắt bớt: PROACTIVE_DISABLE="unanswered,thp" (theo loại nhắc
 hoặc theo nguồn).
 
@@ -42,8 +43,8 @@ from .core import (BATCH_HOUR, BATCH_TITLE, KEEP_SENT_DAYS, LABEL, MAX_QUEUE, OW
                    State, first_trading_day_of_month, fold, render, route, trading_day)
 from .engine import Ctx, Rule, required_tools
 from .rules import ALL as RULES
-from .rules.msup import (CONTACT, DIRECTIVE_HOURS, MORNING_WINDOW, UNANSWERED_AFTER, directive_items,
-                         morning_bulletin_items, unanswered_items)
+from .rules.contacts import UNANSWERED_AFTER, unanswered_items
+from .rules.msup import CONTACT, DIRECTIVE_HOURS, MORNING_WINDOW, directive_items, morning_bulletin_items
 from .rules.personal import (CLAIM_QUERIES, DEADLINE_AHEAD, EVENING_WINDOW, SPECIAL_AHEAD_DAYS, claim_items,
                              conflict_items, deadline_items, leftover_items, special_items)
 from .rules.thp import (DAILY_REPORT_WINDOW, DEFAULT_CASH_CHATS, MONTHLY_FEES_WINDOW, NOON_WINDOW, PRICE_WATCH_WINDOW,

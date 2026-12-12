@@ -104,9 +104,11 @@ tiêu đề, thông báo iPhone = tiêu đề + các từ đầu của tin. Thê
   <tên>: mua X giá Y giá trị Z, rồi chạy lại kế hoạch <tên>"). Không tự mở lượt agent (nội dung do người khác
   viết): chủ nhắn thì agent gọi `add_plan_order` / `run_msup_plan_image` (thẻ duyệt từng bước); tool chạy kế hoạch chờ
   xong rồi trả các dòng "MUA ĐẠT / MUA sắp chạm" để agent báo luôn. **08:00 ngày giao dịch chưa gửi bản tin sáng** (hôm
-  nay chưa có tin nào của chủ trong các chat có nhà đầu tư đó) và **nhà đầu tư nhắn quá 10 phút chưa trả lời** trong cùng chat
-  (kể cả nhóm; comm-radar `get_contact_activity`, chỉ đếm giờ, người theo dõi khai báo `watched_contacts` trong
-  `radar.yaml`, mặc định = người gửi chỉ đạo). Bộ nhắc chạy mỗi 5 phút nên tin chờ được báo sau 10–15 phút.
+  nay chưa có tin nào của chủ trong các chat có nhà đầu tư đó).
+- **Tin chưa trả lời** (rules/contacts.py, loại chung, không riêng nhà đầu tư nào): người hoặc chat chủ chọn trên web
+  comm-radar (Thêm › Nhắc tin chưa trả lời) nhắn quá số phút đặt bên đó (mặc định 10, đặt riêng từng mục được) mà chủ chưa
+  trả lời trong cùng chat. comm-radar `get_contact_activity`, chỉ đếm giờ. Bộ nhắc chạy mỗi 5 phút nên tin chờ được báo
+  trễ thêm tối đa 5 phút.
 **Tin tối 21:00**, chỉ gửi khi có mục: việc tồn hôm nay (comm-radar hạn tới hết hôm nay, lời nhắc iPhone tới hạn), sinh
 nhật / giỗ / cưới trong lịch trước 3 ngày, tin duyệt bồi thường bảo hiểm (gợi ý ghi hồ sơ bồi thường ở ví; Health tự nhập lại), tin gấp vượt
 giới hạn. Giờ yên lặng 22:00–07:00 giữ tin gấp tới 07:00; tối đa 8 tin gấp/ngày (`PROACTIVE_QUIET_HOURS=22:00-07:00`,

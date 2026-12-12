@@ -1,11 +1,12 @@
-"""Nhà đầu tư riêng (một kế hoạch trong THP): chỉ đạo mua, bản tin sáng, nhịp trả lời tin.
+"""Nhà đầu tư riêng (một kế hoạch trong THP): chỉ đạo mua, bản tin sáng. Nhắc tin chưa trả lời nay là loại chung
+(rules/contacts.py), chọn người / chat trên web comm-radar.
 Dữ liệu từ comm-radar (LLM / đếm giờ trên máy); lịch nghỉ giao dịch từ THP.
 
 Tên và mã kế hoạch là cấu hình riêng (.env), không viết trong code — đặt GIỐNG bên comm-radar:
     TRADE_DIRECTIVE_INVESTOR   tên người liên hệ trong comm-radar (get_contact_activity), hiện trong tin nhắc
     TRADE_DIRECTIVE_PORTFOLIO  mã kế hoạch của chỉ đạo (mặc định "msup")
-Chỉ đạo mua và tin chưa trả lời tự bật/tắt theo comm-radar: comm-radar chưa khai người chỉ đạo
-(msup_directive_senders) / người liên hệ theo dõi thì không có gì để nhắc, nên hai loại này luôn chạy như trước. Riêng
+Chỉ đạo mua tự bật/tắt theo comm-radar: comm-radar chưa khai người chỉ đạo (msup_directive_senders) thì không có gì
+để nhắc, nên loại này luôn chạy như trước. Riêng
 bản tin sáng cần tên: bỏ trống TRADE_DIRECTIVE_INVESTOR thì loại đó tắt (không hỏi comm-radar).
 Biến môi trường đọc lúc chạy (không phải lúc nạp module), đổi .env rồi khởi động lại là đủ."""
 
@@ -17,6 +18,7 @@ from datetime import datetime, time, timedelta
 from ... import sources
 from ..core import Item, _dt, _in, trading_day
 from ..engine import Ctx, Rule
+from .contacts import CONTACTS
 from .thp import THP_DAY
 
 BIG = 50_000
@@ -37,12 +39,8 @@ def portfolio() -> str:
     return os.environ.get("TRADE_DIRECTIVE_PORTFOLIO", "").strip() or PORTFOLIO
 DIRECTIVE_HOURS = 24
 MORNING_WINDOW = (time(8, 0), time(11, 0))
-UNANSWERED_AFTER = timedelta(minutes=10)
-UNANSWERED_KEEP = timedelta(hours=3)  # tin chờ quá lâu (vd giữ qua giờ yên lặng) thì thôi nhắc
-CONTACT_HOURS = 12
 
 DIRECTIVES = sources.Step("directive", "comm-radar", "list_trade_directives", {"hours": DIRECTIVE_HOURS}, BIG)
-CONTACTS = sources.Step("contacts", "comm-radar", "get_contact_activity", {"hours": CONTACT_HOURS}, BIG)
 
 
 # ------------------------------------------------------------------ điều kiện (thuần, có test)
@@ -102,32 +100,6 @@ def morning_bulletin_items(result: dict, thp: dict | None, now: datetime, name: 
                       + (f" ({where})" if where else "") + ".")]
 
 
-def unanswered_items(result: dict, now: datetime) -> list[Item]:
-    """Tin của người liên hệ (comm-radar get_contact_activity) chờ chủ trả lời ≥ 10 phút trong cùng chat. Mỗi lượt chờ
-    (tính từ tin chờ đầu tiên) báo một lần; trả lời rồi họ nhắn tiếp thì là lượt mới."""
-    out = []
-    for c in result.get("contacts") or []:
-        if not isinstance(c, dict):
-            continue
-        for ch in c.get("chats") or []:
-            waiting = [w for w in (ch.get("waiting") or []) if isinstance(w, dict)]
-            if not waiting:
-                continue
-            first = _dt(str(waiting[0].get("time") or "").replace(" ", "T"), now.tzinfo)
-            if first is None or now - first < UNANSWERED_AFTER:
-                continue
-            minutes = int((now - first).total_seconds() // 60)
-            quotes = " / ".join(f"«{' '.join(str(w.get('text') or '').split())[:120]}»" for w in waiting[:3])
-            kind = "nhóm " if ch.get("chat_type") == "group" else ""
-            out.append(Item(
-                key=f"unanswered:{c.get('name')}:{ch.get('platform')}:{ch.get('chat')}:{waiting[0].get('time')}",
-                kind="unanswered", urgent=True, until=(first + UNANSWERED_KEEP).isoformat(),
-                text=f"💬 {c.get('name')} nhắn {minutes} phút chưa trả lời ({ch.get('platform')} · {kind}"
-                     f"{ch.get('chat')}, từ {first:%H:%M}" + (f", {len(waiting)} tin" if len(waiting) > 1 else "")
-                     + f"): {quotes}"))
-    return out
-
-
 # ------------------------------------------------------------------ loại nhắc
 
 async def _directive(ctx: Ctx) -> list[Item] | None:
@@ -151,11 +123,6 @@ async def _morning(ctx: Ctx) -> list[Item] | None:
     return morning_bulletin_items(data, ctx.data(THP_DAY), ctx.now)  # THP lỗi → coi T2–T6 là ngày giao dịch
 
 
-async def _unanswered(ctx: Ctx) -> list[Item] | None:
-    data = ctx.data(CONTACTS)
-    return None if data is None else unanswered_items(data, ctx.now)
-
-
 RULES = [
     Rule("directive", "comm-radar", "mỗi lượt",
          "nhà đầu tư riêng chỉ đạo MUA / đổi giá mua → hỏi thêm vào kế hoạch của họ và chạy lại (thẻ duyệt); "
@@ -167,10 +134,6 @@ RULES = [
          "trống TRADE_DIRECTIVE_INVESTOR thì tắt — gấp",
          _morning_needs, _morning, ("comm-radar.get_contact_activity", "thp.get_portfolio_assistant"),
          title="📰 Nhà đầu tư riêng: bản tin sáng"),
-    Rule("unanswered", "comm-radar", "mỗi lượt",
-         "người liên hệ theo dõi (khai bên comm-radar) nhắn quá 10 phút chưa trả lời trong cùng chat — gấp",
-         lambda ctx: [CONTACTS], _unanswered, ("comm-radar.get_contact_activity",),
-         title="💬 Nhà đầu tư riêng: chưa trả lời"),
 ]
 
 __all__ = ["RULES"]

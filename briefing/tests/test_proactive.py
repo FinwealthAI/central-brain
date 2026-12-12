@@ -703,6 +703,18 @@ def test_unanswered_items_after_10_minutes():
     assert proactive.unanswered_items(contact(waiting=[]), at(10)) == []
 
 
+def test_unanswered_uses_minutes_set_in_comm_radar():
+    data = contact("2026-12-10 07:55", [("2026-12-10 09:50", "hỏi")])
+    data["contacts"][0]["alert_minutes"] = 30
+    assert proactive.unanswered_items(data, at(10, 0)) == []
+    assert proactive.unanswered_items(data, at(10, 20))
+    data["contacts"][0]["chats"][0]["alert_minutes"] = 5                  # mức riêng của chat thắng
+    [it] = proactive.unanswered_items(data, at(9, 55))
+    data["contacts"][0].update(kind="chat", name="Nhóm KH")
+    [it] = proactive.unanswered_items(data, at(9, 55))
+    assert "Chat Nhóm KH có tin 5 phút chưa trả lời" in it.text
+
+
 class AllClient(FakeClient):
     async def call_tool(self, tool, args):
         self.calls.append((self.server.name, tool, args))
