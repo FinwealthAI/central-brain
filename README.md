@@ -19,7 +19,7 @@ Không có `BRAIN_GEMINI_KEY` thì chạy hoàn toàn bằng LM Studio.
 |---|---|---|
 | comm-radar | 127.0.0.1:8710/mcp | việc người khác giao qua Telegram/WhatsApp/Zalo |
 | finwealth | https://finwealth.vn/api/mcp/ | bản tin, thị trường, danh mục |
-| private-finance | Tailscale :8090/mcp | ví cá nhân (repo home-wallet): sắp đến hạn, thẻ, ngân sách, nợ, mục tiêu |
+| private-finance | Tailscale :8082/mcp | ví cá nhân (repo home-wallet): sắp đến hạn, thẻ, ngân sách, nợ, mục tiêu |
 | health | Tailscale :8765/mcp | hồ sơ sức khoẻ gia đình (ẩn danh) |
 | thp | Tailscale :8770/mcp (máy chủ chạy THP) | Trợ lý danh mục: việc cần xử lý với khách, sự kiện, sở hữu ≥ 5% |
 | thp-write | Tailscale :8771/mcp (máy chủ chạy THP) | GHI vào THP qua dashboard: ngày CP về, phí lưu ký / lãi margin, chạy báo cáo — thẻ duyệt mỗi lần |
@@ -153,6 +153,9 @@ Nguồn MCP nào không có (vd THP là hệ riêng của người dùng gốc) 
 token: bản tin ghi "chưa cấu hình", các nhắc của nguồn đó im lặng (tắt hẳn: `PROACTIVE_DISABLE=thp`).
 
 ## Cài lần đầu
+
+Từng bước từ lúc clone, kèm thử bằng dữ liệu mẫu và cách nối token với 3 dự án kia: [SETUP.md](SETUP.md). Cài cả
+hệ 4 dự án theo thứ tự: [docs/SYSTEM.md](docs/SYSTEM.md). Tóm tắt:
 
 Cần: Node **24.22.1+** hoặc **26.12.1+** (có corepack), Python 3.12, git, LM Studio đã tải qwen/qwen4-35b-a3b,
 comm-radar đang chạy (có `config/aliases.yaml`, `NAMES_TOKEN` = `COMM_RADAR_NAMES_TOKEN` bên này), `age` (sao lưu); tuỳ chọn: khoá Gemini API của project đã bật thanh
