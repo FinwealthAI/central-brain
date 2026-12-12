@@ -109,6 +109,9 @@
             contextTokens: 65536,
             maxTokens: 4096,
           },
+          // IMAGE_MODE=local hoặc auto (.env): khai thêm model ĐỌC ĐƯỢC ẢNH đã tải trong LM Studio, ví dụ
+          // { id: "qwen/qwen3-vl-8b", name: "qwen/qwen3-vl-8b", reasoning: false, input: ["text", "image"],
+          //   contextWindow: 32768, maxTokens: 4096 }, rồi đặt IMAGE_LOCAL_MODEL=lmstudio/qwen/qwen3-vl-8b.
         ],
       },
     },

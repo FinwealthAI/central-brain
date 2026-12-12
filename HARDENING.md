@@ -46,6 +46,11 @@ Giới hạn cần biết:
 - Với model đám mây còn che thêm số thẻ (Luhn), ngày sinh sau từ khoá hoặc trong khoá JSON `birth_date`/`dob`…, mã bệnh
   nhân / số hồ sơ / thẻ BHYT, biển số xe (`plugins/alias-guard/sensitive.mjs`). Địa chỉ nhà và số hợp đồng chưa che.
 - Nội dung (số tiền, chỉ số sức khoẻ, việc cần làm) vẫn tới Gemini — chỉ danh tính được che.
+- **Ảnh** trong chat theo `IMAGE_MODE` (tên chung với home-health): `cloud` (bỏ trống) gửi ảnh nguyên bản lên Gemini;
+  `local` chỉ gửi tới model đọc ảnh trên máy (`IMAGE_LOCAL_MODEL`, LM Studio), model đó không chạy thì ảnh bị gỡ khỏi
+  yêu cầu gửi Gemini và Gemini được dặn báo chủ là chưa đọc được ảnh, kèm biến cần đổi; `auto` dùng model trên máy khi
+  đang chạy, không thì gửi lên Gemini (ảnh của lượt trước không theo lên). Chữ đi kèm ảnh vẫn được che, **chữ in trong
+  ảnh thì không**.
 - Tác vụ phụ của OpenClaw (tiêu đề, tường thuật, tóm tắt hoạt động) KHÔNG qua hook → `utilityModel` phải cục bộ
   (hardening_check bắt buộc).
 

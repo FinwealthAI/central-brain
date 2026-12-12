@@ -5,8 +5,9 @@
 //                          (2) chính sách (policy.mjs): đọc → cho qua; ghi bộ nhớ/tính cách → cho qua, ghi nhật ký nếu
 //                          lượt đã đọc dữ liệu người khác; file quy tắc/skills → chặn; mọi HÀNH ĐỘNG → thẻ duyệt trên App.
 //   before_model_resolve — lượt có file đính kèm (khối <file>) → model nội bộ, không dự phòng cloud (attachments.mjs).
+//                          lượt có ảnh → theo IMAGE_MODE (images.mjs): local/auto dùng model ảnh trên máy nếu đang chạy.
 //   (before_model_request với model cloud còn ẩn nội dung mọi khối <file>, che số TK, số thẻ, ngày sinh, mã y tế,
-//    biển số (sensitive.mjs).)
+//    biển số (sensitive.mjs), và gỡ ảnh khi IMAGE_MODE không cho gửi ảnh lên đám mây.)
 //   message_sending      — tin gửi chủ: bí danh → tên; mã tự sinh NG-/TC-xxxxx → tên (hỏi comm-radar, autonames.mjs).
 // Bật trong config/openclaw.json: plugins.entries["alias-guard"].hooks.allowModelRequest + allowConversationAccess.
 // Bảng: biến môi trường CENTRAL_BRAIN_ALIASES (systemd đặt, gắn chỉ đọc thư mục data/aliases — bản chép từ comm-radar qua
@@ -19,6 +20,9 @@ import path from "node:path";
 import { HostMask, TableFile, aliasesPath, mapPayload } from "./aliasing.mjs";
 import { AutoNames } from "./autonames.mjs";
 import { LOCAL_MODEL, cloudSafe, isLocalProvider, localRoute, promptHasFile } from "./attachments.mjs";
+import {
+  IMAGE_NOTE_AUTO, IMAGE_NOTE_LOCAL, LocalImageProbe, countImages, eventHasImage, imageLocalModel, imageMode, stripImages,
+} from "./images.mjs";
 import { RunTaint, approvalRequest, decide, taintSource } from "./policy.mjs";
 
 function machineIdentity() {
@@ -58,6 +62,19 @@ export default {
       url: process.env.COMM_RADAR_NAMES_URL || "http://127.0.0.1:8710/internal/alias-names",
       token: process.env.COMM_RADAR_NAMES_TOKEN || "",
     });
+    const mode = imageMode(process.env, log);
+    const imageModel = imageLocalModel();
+    const probe = new LocalImageProbe({ model: imageModel, baseUrl: process.env.IMAGE_LOCAL_URL || "", ttlMs: 25_000 });
+    log.info?.(`alias-guard: IMAGE_MODE=${mode}${imageModel ? `, model ảnh trên máy ${imageModel}` : ""}`);
+    if (mode !== "cloud" && imageModel) {
+      const refresh = () => probe.check().catch(() => {});
+      refresh();
+      setInterval(refresh, 30_000).unref?.();
+    }
+    if (mode !== "cloud" && !imageModel) {
+      log.warn?.(`alias-guard: IMAGE_MODE=${mode} nhưng chưa đặt IMAGE_LOCAL_MODEL — ` +
+        (mode === "local" ? "ảnh sẽ không đọc được" : "ảnh sẽ gửi lên đám mây"));
+    }
     const toNames = (s) => {
       try {
         return table.get().toNames(s);
@@ -69,9 +86,20 @@ export default {
     api.on(
       "before_model_resolve",
       (event) => {
-        if (!promptHasFile(event?.prompt)) return undefined;
-        log.info?.(`alias-guard: lượt có file đính kèm → ${LOCAL_MODEL} (không gửi cloud)`);
-        return localRoute();
+        if (promptHasFile(event?.prompt)) {
+          log.info?.(`alias-guard: lượt có file đính kèm → ${LOCAL_MODEL} (không gửi cloud)`);
+          return localRoute();
+        }
+        if (mode === "cloud" || !eventHasImage(event)) return undefined;
+        // đồng bộ (hook có thể không chờ Promise): dùng lần dò gần nhất, dò lại nền mỗi 30 giây
+        if (probe.last()) {
+          log.info?.(`alias-guard: lượt có ảnh, IMAGE_MODE=${mode} → ${imageModel} (ảnh không rời máy)`);
+          return localRoute(imageModel);
+        }
+        log.warn?.(mode === "local"
+          ? "alias-guard: lượt có ảnh nhưng model ảnh trên máy không chạy, IMAGE_MODE=local → gỡ ảnh, báo chủ"
+          : "alias-guard: lượt có ảnh, IMAGE_MODE=auto, model ảnh trên máy không chạy → gửi ảnh lên đám mây");
+        return undefined;
       },
       { priority: 1000 },
     );
@@ -83,8 +111,21 @@ export default {
         const aliaser = table.get(); // ném lỗi = không gửi
         const stats = { changed: 0 };
         const local = isLocalProvider(provider);
+        let source = event.payload;
+        if (!local && mode !== "cloud") {
+          // local: không ảnh nào lên đám mây; auto: chỉ ảnh của lượt này, và chỉ khi model ảnh trên máy không chạy
+          const keepLatest = mode === "auto" && !probe.last();
+          const note = mode === "auto" ? IMAGE_NOTE_AUTO : IMAGE_NOTE_LOCAL;
+          const { payload: stripped, removed } = stripImages(source, { keepLatest, note });
+          if (removed) log.info?.(`alias-guard: gỡ ${removed} ảnh khỏi yêu cầu gửi ${provider} (IMAGE_MODE=${mode})`);
+          source = stripped;
+        }
+        if (!local) {
+          const n = countImages(source);
+          if (n) log.info?.(`alias-guard: gửi ${n} ảnh lên ${provider} (IMAGE_MODE=${mode}); chữ trong ảnh không che được`);
+        }
         const payload = mapPayload(
-          event.payload,
+          source,
           (s, key) => aliaser.toAliases(host.mask(local ? s : cloudSafe(s, key))),
           stats,
         );
