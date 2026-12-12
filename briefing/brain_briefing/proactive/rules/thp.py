@@ -16,7 +16,7 @@ PRICE_WATCH_WINDOW = (time(9, 0), time(15, 0))
 MONTHLY_FEES_WINDOW = (time(8, 30), time(16, 0))
 DAILY_REPORT_WINDOW = (time(16, 0), time(21, 0))
 CASH_ACTION_WORDS = ("rut", "chung tu", "phieu", "co tuc")
-DEFAULT_CASH_CHATS = "zalo:Linh,viber:THP Team Cu li"
+DEFAULT_CASH_CHATS = ""  # chat xử lý chứng từ: cấu hình riêng PROACTIVE_CASH_CHATS (.env); trống = tắt nhắc 12:00
 RECEIVE_DAYS = 3          # sự kiện có ngày hiệu lực trong 3 ngày gần nhất
 RECEIVE_EX_SLACK = 7      # GDKHQ (ngày ghi dòng CP trong DB THP) trước ĐKCC 1 ngày làm việc; cho dư lễ / cuối tuần
 RECEIVE_EVERY = timedelta(hours=1)  # có sự kiện thì hỏi THP tối đa mỗi giờ một lần
@@ -65,7 +65,7 @@ def cash_today(result: dict, today: date) -> list[dict]:
 
 
 def parse_cash_chats(raw: str) -> list[tuple[str, str]]:
-    """"zalo:Linh,viber:THP Team Cu li" → [("zalo", "Linh"), ("viber", "THP Team Cu li")]; thiếu nền tảng = mọi nền tảng."""
+    """"zalo:Lan,viber:Nhóm chứng từ" → [("zalo", "Lan"), ("viber", "Nhóm chứng từ")]; thiếu nền tảng = mọi nền tảng."""
     out = []
     for part in raw.split(","):
         platform, _, name = part.strip().rpartition(":")
@@ -241,13 +241,24 @@ async def _thp(ctx: Ctx) -> list[Item] | None:
     return thp_items(data, ctx.today)
 
 
+def cash_chats(ctx: Ctx) -> list[tuple[str, str]]:
+    raw = ctx.options.get("cash_chats")
+    return parse_cash_chats(DEFAULT_CASH_CHATS if raw is None else raw)
+
+
+def _cash_noon_needs(ctx: Ctx) -> list[sources.Step]:
+    """Chưa đặt chat xử lý chứng từ (PROACTIVE_CASH_CHATS) thì loại nhắc này tắt, không đọc THP."""
+    return _weekday_window(ctx, "cash_noon", NOON_WINDOW, THP_DAY) if cash_chats(ctx) else []
+
+
 async def _cash_noon(ctx: Ctx) -> list[Item] | None:
     """Vòng 2 lúc 12:00: dò tin hôm nay trong chat xử lý chứng từ. None = không dò được (lượt sau thử lại)."""
     data = ctx.data(THP_DAY)
     if data is None:
         return None
-    raw = ctx.options.get("cash_chats")
-    chats = parse_cash_chats(DEFAULT_CASH_CHATS if raw is None else raw)
+    chats = cash_chats(ctx)
+    if not chats:
+        return []
     cash = cash_today(data, ctx.today)
     if not cash:
         ctx.mark_today("cash_noon")
@@ -316,8 +327,9 @@ RULES = [
          lambda ctx: _weekday_window(ctx, "thp", THP_WINDOW, THP_WEEK), _thp, ("thp.get_portfolio_assistant",),
          title="💰 THP: cổ tức về hôm nay"),
     Rule("cash_noon", "thp", "T2–T6 12:00–13:00, một lần",
-         "tiền cổ tức về hôm nay mà chưa thấy nhắn soạn chứng từ rút (comm-radar: Zalo Linh, Viber THP Team Cu li) — gấp",
-         lambda ctx: _weekday_window(ctx, "cash_noon", NOON_WINDOW, THP_DAY), _cash_noon,
+         "tiền cổ tức về hôm nay mà chưa thấy nhắn soạn chứng từ rút (comm-radar: các chat đặt trong "
+         "PROACTIVE_CASH_CHATS; để trống thì tắt) — gấp",
+         _cash_noon_needs, _cash_noon,
          ("thp.get_portfolio_assistant", "comm-radar.search_recent_discussions"), title="💸 THP: rút tiền cổ tức"),
     Rule("receive", "comm-radar", "mỗi lượt (hỏi THP tối đa mỗi giờ)",
          "CTCK báo đã phân bổ CP về TK khớp lô THP chờ ngày về → hỏi ghi date_receive — gấp",

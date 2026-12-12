@@ -10,7 +10,7 @@ CLIENT,SYMBOL,QTY
 </file>`;
 
 test("nhận ra lượt có file tài liệu, ở chuỗi hay trong mảng/đối tượng", () => {
-  assert.equal(promptHasFile(`chạy báo cáo Ms Phương\n\n${BLOCK}`), true);
+  assert.equal(promptHasFile(`chạy báo cáo Ms Hà\n\n${BLOCK}`), true);
   assert.equal(promptHasFile([{ type: "text", text: BLOCK }]), true);
   assert.equal(promptHasFile("không có file, chỉ nói <file> chơi"), false);
   assert.equal(promptHasFile(undefined), false);

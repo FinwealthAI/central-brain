@@ -74,8 +74,9 @@ loại lỗi không làm hỏng loại khác. Mỗi loại nhắc có tiêu đ�
 tiêu đề, thông báo iPhone = tiêu đề + các từ đầu của tin. Thêm loại / dự án con mới (kèm tiêu đề mới): hướng dẫn ở đầu
 `proactive/__init__.py`.
 - Việc & lịch: việc comm-radar có hạn trong 5 giờ tới; hai lịch trùng giờ (nhắc đừng nhận thêm lịch vào khung đó).
-- THP: 12:00 ngày thường tiền cổ tức về hôm nay mà chưa thấy nhắn soạn chứng từ rút trong Zalo Linh / Viber "THP Team
-  Cu li" (`PROACTIVE_CASH_CHATS`, chat phải bật "Ra MCP" trong comm-radar); 15:00 tiền/CP cổ tức THP về hôm nay hoặc đã
+- THP: 12:00 ngày thường tiền cổ tức về hôm nay mà chưa thấy nhắn soạn chứng từ rút trong các chat xử lý
+  chứng từ đặt ở `PROACTIVE_CASH_CHATS` (vd `zalo:Lan,viber:Nhóm chứng từ`; để trống thì tắt nhắc này; chat phải bật
+  "Ra MCP" trong comm-radar); 15:00 tiền/CP cổ tức THP về hôm nay hoặc đã
   về mà DB chưa ghi; **16:00 ngày giao dịch chưa chạy báo cáo THP hôm nay** (`daily_report.date` của bản dữ liệu Trợ
   lý); **ngày giao dịch đầu tiên của tháng (từ 08:30) tháng trước chưa nhập đủ lãi margin / phí lưu ký** (`monthly_fees`,
   cùng quy tắc mục Việc cần làm trên dashboard). Ngày giao dịch theo `trading_calendar` (ngày nghỉ Finwealth) của THP.

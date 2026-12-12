@@ -339,8 +339,9 @@ def test_cash_today_with_and_without_cash_in():
 
 
 def test_parse_cash_chats():
-    assert proactive.parse_cash_chats(proactive.DEFAULT_CASH_CHATS) == [("zalo", "Linh"), ("viber", "THP Team Cu li")]
-    assert proactive.parse_cash_chats(" Linh , ,viber:A:B") == [("", "Linh"), ("viber:a", "B")]
+    assert proactive.parse_cash_chats(proactive.DEFAULT_CASH_CHATS) == []          # mặc định: chưa cấu hình = tắt
+    assert proactive.parse_cash_chats("zalo:Hà,viber:Nhóm chứng từ") == [("zalo", "Hà"), ("viber", "Nhóm chứng từ")]
+    assert proactive.parse_cash_chats(" Hà , ,viber:A:B") == [("", "Hà"), ("viber:a", "B")]
 
 
 def test_handled_codes_today_platform_and_words():
@@ -358,14 +359,14 @@ def test_handled_codes_today_platform_and_words():
 
 def test_cash_noon_items_rules():
     today = date(2026, 12, 10)
-    chats = [("zalo", "Linh"), ("viber", "THP Team Cu li")]
+    chats = [("zalo", "Hà"), ("viber", "Nhóm chứng từ")]
     one = [{"code": "FPT", "accounts": 3, "receive": "1đ"}]
     two = one + [{"code": "VNM"}]
     assert proactive.cash_noon_items(one, {"FPT"}, False, chats, today) == []
     assert proactive.cash_noon_items(one, set(), True, chats, today) == []  # một khoản: tin chung là đủ
     items = proactive.cash_noon_items(two, set(), True, chats, today)    # hai khoản: phải nêu mã
     assert len(items) == 1 and "• FPT: 3 TK" in items[0].text and "• VNM" in items[0].text
-    assert "Linh (Zalo) / THP Team Cu li (Viber)" in items[0].text and items[0].urgent
+    assert "Hà (Zalo) / Nhóm chứng từ (Viber)" in items[0].text and items[0].urgent
     assert [ln for ln in proactive.cash_noon_items(two, {"FPT"}, False, chats, today)[0].text.splitlines()
             if ln.startswith("•")] == ["• VNM"]
 
@@ -408,7 +409,7 @@ class NoonClient(FakeClient):
         if tool == "get_portfolio_assistant":
             return FakeResult({"events": [{"date": "2026-12-10", "title": "Tiền cổ tức FPT về"}]})
         if tool == "search_recent_discussions" and args.get("chat_name"):
-            hit = args["chat_name"] == "Linh" and args["query"] == "FPT" and self.linh
+            hit = args["chat_name"] == "Hà" and args["query"] == "FPT" and self.linh
             return FakeResult({"messages": [{"time": "2026-12-10 09:29", "platform": "zalo",
                                              "text": "tiền cổ tức FPT nay về"}] if hit else []})
         if tool == "list_tasks":
@@ -807,3 +808,18 @@ def test_daily_cap_counts_messages_and_old_queue_items_get_fallback_title():
     assert [t for t, _ in out] == ["⏰ Việc sắp tới hạn"] and [r["key"] for r in state.batch] == ["b"]
     state2 = proactive.State(held=[{"key": "x", "kind": "deadline", "text": "cũ", "urgent": True}])
     assert proactive.route(state2, [], at(10), proactive.Policy())[0][0] == proactive.URGENT_TITLE
+
+
+def test_unconfigured_personal_rules_are_off(monkeypatch):
+    """Chưa đặt TRADE_DIRECTIVE_INVESTOR / PROACTIVE_CASH_CHATS (bản clone mới) → các loại nhắc riêng tắt, không hỏi MCP."""
+    from brain_briefing.proactive.engine import Ctx
+    monkeypatch.delenv("TRADE_DIRECTIVE_INVESTOR", raising=False)
+    state = proactive.State()
+    kinds = {r.kind: r for r in proactive.RULES}
+    ctx = Ctx(at(8, 30), state, options={"cash_chats": None})
+    assert kinds["directive"].needs(ctx) == [] and kinds["unanswered"].needs(ctx) == []
+    assert kinds["morning_bulletin"].needs(ctx) == []
+    assert kinds["cash_noon"].needs(Ctx(at(12, 5), state, options={"cash_chats": None})) == []
+    assert kinds["cash_noon"].needs(Ctx(at(12, 5), state, options={"cash_chats": "zalo:Hà"}))
+    monkeypatch.setenv("TRADE_DIRECTIVE_INVESTOR", "Ms Lan")
+    assert kinds["directive"].needs(ctx) and kinds["morning_bulletin"].needs(ctx)

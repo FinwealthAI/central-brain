@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import os
 
-# Tên nhà đầu tư (rules/msup.py) đọc từ .env lúc nạp module: đặt trước khi import brain_briefing.
+# Cấu hình riêng mẫu cho test: tên nhà đầu tư (rules/msup.py) và chat xử lý chứng từ (rules/thp.py). Không đặt thì
+# các loại nhắc này tắt (test_unconfigured_personal_rules_are_off).
 os.environ.setdefault("TRADE_DIRECTIVE_INVESTOR", "Ms Lan")
+os.environ.setdefault("PROACTIVE_CASH_CHATS", "zalo:Hà,viber:Nhóm chứng từ")
 
 from contextlib import asynccontextmanager
 from pathlib import Path

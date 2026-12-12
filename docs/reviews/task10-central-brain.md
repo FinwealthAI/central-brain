@@ -89,4 +89,4 @@
 | G2 | CIDR Telegram tải về không giới hạn độ rộng; hardening chỉ kiểm finwealth.vn và thiếu timer | **Đúng** | `egress.py`: danh sách tải về có dải IPv4 < /16, IPv6 < /29 hoặc không phải IP công khai → dùng danh sách dự phòng (đã thử danh sách thật vẫn được nhận). `--runtime` kiểm mọi host trong `EGRESS_HOSTS`, thêm `guard.timer` và `backup.timer` (khi có `BACKUP_DIR`) |
 | G3 | `agy_review.sh` để sót thư mục tạm chứa toàn bộ mã | **Đúng** | trap xoá cả `$work` (cả bản comm-radar); đã xoá 2 thư mục còn sót trong /tmp |
 
-Kiểm lại: 81 test đạt, pyflakes + shellcheck sạch, `openclaw config validate` hợp lệ, `hardening_check` chỉ còn ✗ do Node 24.21.0 của máy thử (tinphan-pc cần 24.22.1+), sao lưu gpg chạy được.
+Kiểm lại: 81 test đạt, pyflakes + shellcheck sạch, `openclaw config validate` hợp lệ, `hardening_check` chỉ còn ✗ do Node 24.21.0 của máy thử (minhanh-pc cần 24.22.1+), sao lưu gpg chạy được.

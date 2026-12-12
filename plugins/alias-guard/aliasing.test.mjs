@@ -14,16 +14,16 @@ const ENTRIES = parseTable({
     { alias: "KH-A", names: ["Anh Hùng", "Nguyễn Văn Hùng"], phones: ["0901 234 567"], emails: ["hung@abc.vn"] },
     { alias: "Sếp-D", names: ["Dũng"] },
     { alias: "Nhóm-01", names: ["Nhóm KH VIP"] },
-    { alias: "TÔI", names: ["Tín", "em Tín"] },
+    { alias: "TÔI", names: ["Tài", "em Tài"] },
   ],
 });
 const A = new Aliaser(ENTRIES);
 
 export const CASES = [
-  ["a hùng gọi 0901234567 nhờ em Tín gửi báo cáo", "a KH-A gọi [SĐT KH-A] nhờ TÔI gửi báo cáo"],
-  ["anh Hùng và chị Tín", "KH-A và chị TÔI"],
+  ["a hùng gọi 0901234567 nhờ em Tài gửi báo cáo", "a KH-A gọi [SĐT KH-A] nhờ TÔI gửi báo cáo"],
+  ["anh Hùng và chị Tài", "KH-A và chị TÔI"],
   ["Nguyễn Văn Hùng hỏi sếp Dũng", "KH-A hỏi sếp Sếp-D"],
-  ["uy tín, tín dụng ổn, lan toả", "uy tín, tín dụng ổn, lan toả"],
+  ["tài khoản, tài chính ổn, lan toả", "tài khoản, tài chính ổn, lan toả"],
   ["mail HUNG@abc.vn hoặc x.y@gmail.com", "mail [EMAIL KH-A] hoặc [EMAIL]"],
   ["gọi +84 912 345 678 hoặc 0912.345.678", "gọi [SĐT] hoặc [SĐT]"],
   ["CCCD số 012345678901", "CCCD số [SỐ GIẤY TỜ]"],
@@ -38,7 +38,7 @@ test("toAliases: cùng kết quả với comm-radar", () => {
 });
 
 test("toNames: bí danh → tên hiển thị, đúng hoa thường, không đụng chữ thường", () => {
-  const a = new Aliaser(parseTable({ entries: [{ alias: "KH-A", names: ["Anh Hùng"] }, { alias: "Boss", names: ["Tín"], display: "anh" }] }));
+  const a = new Aliaser(parseTable({ entries: [{ alias: "KH-A", names: ["Anh Hùng"] }, { alias: "Boss", names: ["Tài"], display: "anh" }] }));
   assert.equal(a.toNames("KH-A nhờ Boss gửi báo cáo; boss khác"), "Anh Hùng nhờ anh gửi báo cáo; boss khác");
   assert.equal(a.toNames("[SĐT KH-A]"), "[SĐT Anh Hùng]");
 });
@@ -51,13 +51,13 @@ test("bảng: trùng tên hai bí danh → lỗi", () => {
 test("mapPayload: không sửa trường được bảo vệ, không sửa tại chỗ", () => {
   const payload = {
     model: "gemini-4-hydrogen",
-    systemInstruction: { parts: [{ text: "Chủ là em Tín" }] },
+    systemInstruction: { parts: [{ text: "Chủ là em Tài" }] },
     contents: [
       { role: "user", parts: [{ text: "anh Hùng nhắn gì?" }] },
-      { role: "model", parts: [{ functionCall: { name: "comm-radar__list_tasks", args: { requester: "Anh Hùng" } }, thoughtSignature: "Tín" }] },
+      { role: "model", parts: [{ functionCall: { name: "comm-radar__list_tasks", args: { requester: "Anh Hùng" } }, thoughtSignature: "Tài" }] },
       { role: "user", parts: [{ functionResponse: { name: "x", response: { text: "Dũng gọi 0912345678" } } }] },
     ],
-    tools: [{ functionDeclarations: [{ name: "t", description: "Tín" }] }],
+    tools: [{ functionDeclarations: [{ name: "t", description: "Tài" }] }],
   };
   const before = JSON.stringify(payload);
   const stats = { changed: 0 };
@@ -66,7 +66,7 @@ test("mapPayload: không sửa trường được bảo vệ, không sửa tại
   assert.equal(out.systemInstruction.parts[0].text, "Chủ là TÔI");
   assert.equal(out.contents[0].parts[0].text, "KH-A nhắn gì?");
   assert.deepEqual(out.contents[1].parts[0].functionCall.args, { requester: "KH-A" });
-  assert.equal(out.contents[1].parts[0].thoughtSignature, "Tín");
+  assert.equal(out.contents[1].parts[0].thoughtSignature, "Tài");
   assert.equal(out.contents[2].parts[0].functionResponse.response.text, "Sếp-D gọi [SĐT]");
   assert.equal(out.tools, payload.tools);
   assert.equal(stats.changed, 4);
@@ -106,20 +106,20 @@ test("plugin: thay hai chiều + ghi payload kiểm tra + nạp lại khi file �
 test("TableFile đọc YAML thật", () => {
   const dir = mkdtempSync(join(tmpdir(), "ag-"));
   const file = join(dir, "a.yaml");
-  writeFileSync(file, "entries:\n  - alias: Boss\n    names: [\"Tín\"]\n");
-  assert.equal(new TableFile(file).get().toAliases("Tín ơi"), "Boss ơi");
+  writeFileSync(file, "entries:\n  - alias: Boss\n    names: [\"Tài\"]\n");
+  assert.equal(new TableFile(file).get().toAliases("Tài ơi"), "Boss ơi");
 });
 
 test("HostMask: che tài khoản/tên máy, trả đường dẫn thật cho tool", () => {
-  const m = new HostMask({ user: "tinphan", host: "tinphan-pc", home: "/home/tinphan" });
+  const m = new HostMask({ user: "minhanh", host: "minhanh-pc", home: "/home/minhanh" });
   assert.equal(
-    m.mask("Working directory: /home/tinphan/workspace | host=tinphan-pc | TinPhan"),
+    m.mask("Working directory: /home/minhanh/workspace | host=minhanh-pc | MinhAnh"),
     "Working directory: /home/owner/workspace | host=owner-pc | owner",
   );
-  assert.equal(m.mask("tinphanx và xtinphan giữ nguyên"), "tinphanx và xtinphan giữ nguyên");
+  assert.equal(m.mask("minhanhx và xminhanh giữ nguyên"), "minhanhx và xminhanh giữ nguyên");
   const params = { path: "/home/owner/workspace/MEMORY.md", nested: [{ p: "/home/owner" }], other: "/home/ownerx/a" };
   assert.deepEqual(m.unmaskParams(params), {
-    path: "/home/tinphan/workspace/MEMORY.md", nested: [{ p: "/home/tinphan" }], other: "/home/ownerx/a",
+    path: "/home/minhanh/workspace/MEMORY.md", nested: [{ p: "/home/minhanh" }], other: "/home/ownerx/a",
   });
   const same = { path: "MEMORY.md" };
   assert.equal(m.unmaskParams(same), same);

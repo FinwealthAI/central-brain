@@ -4,7 +4,8 @@ Dữ liệu từ comm-radar (LLM / đếm giờ trên máy); lịch nghỉ giao 
 Tên và mã kế hoạch là cấu hình riêng (.env), không viết trong code — đặt GIỐNG bên comm-radar:
     TRADE_DIRECTIVE_INVESTOR   tên người liên hệ trong comm-radar (get_contact_activity), hiện trong tin nhắc
     TRADE_DIRECTIVE_PORTFOLIO  mã kế hoạch của chỉ đạo (mặc định "msup")
-Không dùng tính năng này thì bỏ trống: comm-radar không trả chỉ đạo / người liên hệ nào, các nhắc dưới đây im lặng."""
+Không dùng tính năng này thì bỏ trống TRADE_DIRECTIVE_INVESTOR: ba loại nhắc dưới đây tắt hẳn (không hỏi comm-radar).
+Biến môi trường đọc lúc chạy (không phải lúc nạp module), đổi .env rồi khởi động lại là đủ."""
 
 from __future__ import annotations
 
@@ -17,8 +18,21 @@ from ..engine import Ctx, Rule
 from .thp import THP_DAY
 
 BIG = 50_000
-CONTACT = os.environ.get("TRADE_DIRECTIVE_INVESTOR", "").strip() or "nhà đầu tư"  # tên người liên hệ trong comm-radar
-PORTFOLIO = os.environ.get("TRADE_DIRECTIVE_PORTFOLIO", "").strip() or "msup"       # mã kế hoạch của chỉ đạo
+CONTACT = "nhà đầu tư"   # tên hiển thị khi chưa cấu hình (loại nhắc khi đó cũng tắt)
+PORTFOLIO = "msup"       # mã kế hoạch mặc định của chỉ đạo
+
+
+def investor() -> str:
+    """Tên người liên hệ trong comm-radar (TRADE_DIRECTIVE_INVESTOR); trống = tính năng tắt."""
+    return os.environ.get("TRADE_DIRECTIVE_INVESTOR", "").strip()
+
+
+def contact_name() -> str:
+    return investor() or CONTACT
+
+
+def portfolio() -> str:
+    return os.environ.get("TRADE_DIRECTIVE_PORTFOLIO", "").strip() or PORTFOLIO
 DIRECTIVE_HOURS = 24
 MORNING_WINDOW = (time(8, 0), time(11, 0))
 UNANSWERED_AFTER = timedelta(minutes=10)
@@ -34,28 +48,28 @@ CONTACTS = sources.Step("contacts", "comm-radar", "get_contact_activity", {"hour
 def directive_items(directives: list[dict], now: datetime) -> list[Item]:
     """Chỉ đạo MUA của nhà đầu tư (comm-radar) → hỏi chủ thêm vào kế hoạch của họ + chạy lại kế hoạch. Mỗi chỉ đạo
     một lần. Không tự ghi: chủ gõ câu lệnh, agent gọi MCP ghi THP, mỗi bước ghi có thẻ duyệt."""
-    out = []
+    out, name, plan = [], contact_name(), portfolio()
     for d in directives:
         sym = str(d.get("symbol") or "").upper()
         price = d.get("price")
-        if not sym or not price or d.get("id") is None or d.get("portfolio", PORTFOLIO) != PORTFOLIO:
+        if not sym or not price or d.get("id") is None or d.get("portfolio", plan) != plan:
             continue
         sent = _dt(str(d.get("time") or "").replace(" ", "T"), now.tzinfo)
         amount = d.get("plan_amount") or d.get("amount")
         if d.get("action") == "change_price":
             what = f"đổi giá MUA {sym}" + (f" {d.get('old_price')} →" if d.get("old_price") else " thành") + f" {price}"
-            ask = (f"Kế hoạch {CONTACT}: đổi giá mua {sym}" + (f" từ {d.get('old_price')}" if d.get("old_price") else "")
-                   + f" thành {price}, rồi chạy lại kế hoạch {CONTACT}")
+            ask = (f"Kế hoạch {name}: đổi giá mua {sym}" + (f" từ {d.get('old_price')}" if d.get("old_price") else "")
+                   + f" thành {price}, rồi chạy lại kế hoạch {name}")
         else:
             what = f"MUA {sym} giá ≤ {price}" + (f" · {amount}" if amount else " · giá trị chưa rõ")
-            ask = (f"Thêm vào kế hoạch {CONTACT}: mua {sym} giá {price}" + (f" giá trị {amount}" if amount else "")
-                   + f", rồi chạy lại kế hoạch {CONTACT}")
+            ask = (f"Thêm vào kế hoạch {name}: mua {sym} giá {price}" + (f" giá trị {amount}" if amount else "")
+                   + f", rồi chạy lại kế hoạch {name}")
         quote = " ".join(str(d.get("quote") or "").split())[:200]
         where = ", ".join(str(x) for x in (d.get("time"), d.get("chat")) if x)
         out.append(Item(
             key=f"directive:{d.get('id')}", kind="directive", urgent=True,
             until=((sent or now) + timedelta(days=1)).isoformat(),
-            text=f"📝 {CONTACT} chỉ đạo ({where}): «{quote}» → {what}.\nĐồng ý thì nhắn: \"{ask}\" "
+            text=f"📝 {name} chỉ đạo ({where}): «{quote}» → {what}.\nĐồng ý thì nhắn: \"{ask}\" "
                  "(thẻ duyệt từng bước; chạy xong báo luôn lệnh mua nào đã thỏa giá)."))
     return out
 
@@ -67,8 +81,9 @@ def _contact(result: dict, name: str) -> dict | None:
     return None
 
 
-def morning_bulletin_items(result: dict, thp: dict | None, now: datetime, name: str = CONTACT) -> list[Item]:
+def morning_bulletin_items(result: dict, thp: dict | None, now: datetime, name: str | None = None) -> list[Item]:
     """08:00 ngày giao dịch: hôm nay chủ chưa gửi tin nào vào các chat có nhà đầu tư (bản tin sáng gửi ~07:55)."""
+    name = name or contact_name()
     contact = _contact(result, name)
     if contact is None or not contact.get("chats") or not trading_day(now.date(), thp):
         return []
@@ -110,6 +125,10 @@ def unanswered_items(result: dict, now: datetime) -> list[Item]:
 
 # ------------------------------------------------------------------ loại nhắc
 
+def _configured(steps: list[sources.Step]) -> list[sources.Step]:
+    return steps if investor() else []
+
+
 async def _directive(ctx: Ctx) -> list[Item] | None:
     data = ctx.data(DIRECTIVES)
     if data is None:
@@ -118,7 +137,7 @@ async def _directive(ctx: Ctx) -> list[Item] | None:
 
 
 def _morning_needs(ctx: Ctx) -> list[sources.Step]:
-    if not ctx.weekday or not _in(ctx.now, MORNING_WINDOW) or ctx.done_today("morning_bulletin"):
+    if not investor() or not ctx.weekday or not _in(ctx.now, MORNING_WINDOW) or ctx.done_today("morning_bulletin"):
         return []
     return [CONTACTS, THP_DAY]
 
@@ -138,16 +157,20 @@ async def _unanswered(ctx: Ctx) -> list[Item] | None:
 
 RULES = [
     Rule("directive", "comm-radar", "mỗi lượt",
-         f"{CONTACT} chỉ đạo MUA / đổi giá mua → hỏi thêm vào kế hoạch {CONTACT} và chạy lại (thẻ duyệt) — gấp",
-         lambda ctx: [DIRECTIVES], _directive, ("comm-radar.list_trade_directives",), title=f"📝 {CONTACT}: chỉ đạo"),
+         "nhà đầu tư riêng (TRADE_DIRECTIVE_INVESTOR) chỉ đạo MUA / đổi giá mua → hỏi thêm vào kế hoạch của họ và chạy "
+         "lại (thẻ duyệt); trống thì tắt — gấp",
+         lambda ctx: _configured([DIRECTIVES]), _directive, ("comm-radar.list_trade_directives",),
+         title="📝 Nhà đầu tư riêng: chỉ đạo"),
     Rule("morning_bulletin", "comm-radar", "ngày GD, 08:00 (một lần)",
-         f"chưa gửi bản tin sáng cho {CONTACT} (hôm nay chưa có tin nào của chủ trong chat có {CONTACT}) — gấp",
+         "chưa gửi bản tin sáng cho nhà đầu tư riêng (hôm nay chưa có tin nào của chủ trong chat có họ); "
+         "trống TRADE_DIRECTIVE_INVESTOR thì tắt — gấp",
          _morning_needs, _morning, ("comm-radar.get_contact_activity", "thp.get_portfolio_assistant"),
-         title=f"📰 {CONTACT}: bản tin sáng"),
+         title="📰 Nhà đầu tư riêng: bản tin sáng"),
     Rule("unanswered", "comm-radar", "mỗi lượt",
-         f"người liên hệ theo dõi ({CONTACT}) nhắn quá 10 phút chưa trả lời trong cùng chat — gấp",
-         lambda ctx: [CONTACTS], _unanswered, ("comm-radar.get_contact_activity",),
-         title=f"💬 {CONTACT}: chưa trả lời"),
+         "người liên hệ theo dõi (TRADE_DIRECTIVE_INVESTOR) nhắn quá 10 phút chưa trả lời trong cùng chat; "
+         "trống thì tắt — gấp",
+         lambda ctx: _configured([CONTACTS]), _unanswered, ("comm-radar.get_contact_activity",),
+         title="💬 Nhà đầu tư riêng: chưa trả lời"),
 ]
 
 __all__ = ["RULES"]
