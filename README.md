@@ -113,6 +113,11 @@ tiêu đề, thông báo iPhone = tiêu đề + các từ đầu của tin. Thê
 nhật / giỗ / cưới trong lịch trước 3 ngày, tin duyệt bồi thường bảo hiểm (gợi ý ghi hồ sơ bồi thường ở ví; Health tự nhập lại), tin gấp vượt
 giới hạn. Giờ yên lặng 22:00–07:00 giữ tin gấp tới 07:00; tối đa 8 tin gấp/ngày (`PROACTIVE_QUIET_HOURS=22:00-07:00`,
 `PROACTIVE_DAILY_MAX=8` trong .env).
+**Nơi nhận:** central-brain là nơi báo duy nhất (comm-radar không tự nhắn). Lời nhắc thường (việc sắp tới hạn) đi
+**Lời nhắc iPhone** khi đã đặt `COMM_RADAR_REMIND_TOKEN`: hạn của lời nhắc là hạn của việc, cùng mã với lời nhắc
+comm-radar tạo lúc nhận việc nên không tạo trùng. Chưa đặt token hoặc dịch vụ phone lỗi thì tin đi phiên chat như cũ.
+Tin có gợi ý hay câu gõ sẵn (trùng lịch, việc giao trợ lý, bồi thường…) luôn vào phiên chat. Đổi theo loại nhắc:
+`PROACTIVE_ROUTES=deadline=chat`; `brain-briefing proactive --list` hiện nơi nhận từng loại.
 Mỗi điều kiện báo một lần (`data/notify/proactive.json`). Xem thử: `make dry-proactive`.
 
 **Lịch, lời nhắc, sức khoẻ khi iPhone khoá** (`brain-briefing phone-serve`, 127.0.0.1:8720): Phím tắt iPhone đẩy dữ

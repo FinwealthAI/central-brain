@@ -16,16 +16,18 @@ Mọi bước đều là tool CHỈ ĐỌC (sources.toml cấm tool ghi trong b�
 
 from __future__ import annotations
 
+import asyncio
 import fcntl
 import json
 import os
+import urllib.request
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any
 
 from .. import gateway, mcpcall, sources
-from .core import BATCH_TITLE, MAX_QUEUE, Item, Policy, State, log, render, route
+from .core import BATCH_TITLE, MAX_QUEUE, Item, Policy, State, log, parse_routes, render, route
 
 # Một lượt phải xong trong TimeoutStartSec của unit (4 phút): mỗi bước ≤ 20 s, mỗi server ≤ 60 s mỗi vòng hỏi,
 # các server chạy song song; tối đa 2 vòng hỏi + 2 tin gửi (20 s/tin) ≈ 160 s.
@@ -43,6 +45,7 @@ class Rule:
     check: Callable[[Ctx], Awaitable[list[Item] | None]]
     tools: tuple[str, ...] = ()  # mọi "server.tool" loại nhắc có thể gọi (cả vòng hỏi thêm) — make tokens kiểm
     title: str = ""  # tiêu đề tin — bắt buộc (rules/__init__ kiểm khi nạp)
+    route: str = "chat"  # nơi nhận mặc định (core.ROUTES); PROACTIVE_ROUTES ghi đè
 
 
 def required_tools(rules: Iterable[Rule]) -> dict[str, set[str]]:
@@ -155,14 +158,72 @@ def enabled(rules: list[Rule], env: dict[str, str] | os._Environ[str]) -> list[R
     return [r for r in rules if r.kind not in off and r.source not in off]
 
 
+def routes(rules: Iterable[Rule], env: dict[str, str] | os._Environ[str]) -> dict[str, str]:
+    """loại nhắc → nơi nhận: mặc định của Rule, PROACTIVE_ROUTES ghi đè."""
+    out = {r.kind: r.route for r in rules}
+    out.update({k: v for k, v in parse_routes(env.get("PROACTIVE_ROUTES")).items() if k in out})
+    return out
+
+
+def remind_sender(settings: Any):
+    """Gửi một lời nhắc sang dịch vụ phone (POST /remind trên máy này). None = chưa cấu hình Lời nhắc iPhone."""
+    token = getattr(settings, "remind_token", "") or ""
+    listen = getattr(settings, "phone_listen", "") or ""
+    if not token or not listen:
+        return None
+    url = f"http://{listen}/remind"
+
+    def post(payload: dict) -> None:
+        req = urllib.request.Request(url, data=json.dumps(payload, ensure_ascii=False).encode(), method="POST",
+                                     headers={"authorization": f"Bearer {token}", "content-type": "application/json"})
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # chỉ 127.0.0.1, không qua proxy
+        with opener.open(req, timeout=15) as resp:
+            if resp.status >= 300:
+                raise RuntimeError(f"HTTP {resp.status}")
+
+    async def send(payload: dict) -> None:
+        await asyncio.to_thread(post, payload)
+
+    return send
+
+
+async def to_reminders(state: State, items: list[Item], kinds: dict[str, str], remind, to_names,
+                       now: datetime) -> list[Item]:
+    """Mục của loại nhắc đi Lời nhắc iPhone: gửi sang dịch vụ phone, ghi đã báo. Trả các mục còn lại (đi phiên chat):
+    loại nhắc đi chat, mục không có dữ liệu lời nhắc, chưa cấu hình, hoặc gửi lỗi (lỗi thì vẫn báo qua chat)."""
+    if remind is None:
+        return items
+    rest: list[Item] = []
+    today = now.date().isoformat()
+    for it in items:
+        if kinds.get(it.kind) != "reminder" or not it.reminder or it.key in state.sent:
+            rest.append(it)
+            continue
+        payload = {**it.reminder, "title": to_names(str(it.reminder.get("title") or "")),
+                   "notes": to_names(str(it.reminder.get("notes") or ""))}
+        try:
+            await remind(payload)
+        except Exception as exc:  # noqa: BLE001 — Lời nhắc iPhone lỗi: báo qua phiên chat thay vì mất tin
+            log(f"{it.kind}: không tạo được lời nhắc iPhone ({type(exc).__name__}) — gửi phiên chat")
+            rest.append(it)
+            continue
+        state.sent[it.key] = today
+    return rest
+
+
 async def run(servers: dict[str, sources.Server], settings: Any, now: datetime, policy: Policy, to_names, rules,
-              *, connect=None, send=None, dry_run: bool = False, options: dict[str, Any] | None = None) -> int:
+              *, connect=None, send=None, dry_run: bool = False, options: dict[str, Any] | None = None,
+              remind=None, env: dict[str, str] | None = None) -> int:
     """Một lượt: thu thập → xếp → gửi. Gửi lỗi thì đưa mục trở lại hàng chờ (lượt sau gửi lại). Trả số tin đã gửi.
     dry_run: in mọi mục tìm được (kể cả đã báo), không gửi, không ghi trạng thái.
-    Lượt thật giữ khoá proactive.lock: lượt khác đang chạy (timer + chạy tay) thì bỏ lượt này, không gửi trùng."""
+    Lượt thật giữ khoá proactive.lock: lượt khác đang chạy (timer + chạy tay) thì bỏ lượt này, không gửi trùng.
+    remind: hàm gửi Lời nhắc iPhone (mặc định theo settings: remind_token + phone_listen; không có = mọi tin đi chat)."""
     path = settings.notify_dir / "proactive.json"
+    kinds = routes(rules, os.environ if env is None else env)
+    remind = remind if remind is not None else remind_sender(settings)
+    extra = (kinds, remind)
     if dry_run:
-        return await _run(path, servers, settings, now, policy, to_names, rules, connect, send, True, options)
+        return await _run(path, servers, settings, now, policy, to_names, rules, connect, send, True, options, extra)
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with open(path.with_suffix(".lock"), "a") as lock:
         try:
@@ -170,19 +231,23 @@ async def run(servers: dict[str, sources.Server], settings: Any, now: datetime, 
         except BlockingIOError:
             log("một lượt nhắc chủ động khác đang chạy — bỏ lượt này")
             return 0
-        return await _run(path, servers, settings, now, policy, to_names, rules, connect, send, False, options)
+        return await _run(path, servers, settings, now, policy, to_names, rules, connect, send, False, options, extra)
 
 
-async def _run(path, servers, settings, now, policy, to_names, rules, connect, send, dry_run, options) -> int:
+async def _run(path, servers, settings, now, policy, to_names, rules, connect, send, dry_run, options, extra) -> int:
+    kinds, remind = extra
     state = State.load(path)
     items = await collect(servers, now, state, rules, connect=connect, options=options)
     if dry_run:
         for it in items:
             mark = "đã báo" if it.key in state.sent else "gấp" if it.urgent else "gộp 21:00"
+            if kinds.get(it.kind) == "reminder" and it.reminder and remind is not None:
+                mark += " · Lời nhắc iPhone"
             print(f"[{it.kind} · {mark}] {it.title}\n  {to_names(it.text)}")
         print(f"({len(items)} mục; hôm nay đã gửi {state.count if state.day == now.date().isoformat() else 0} tin gấp, "
               f"{len(state.held)} đang giữ, {len(state.batch)} chờ gộp)")
         return 0
+    items = await to_reminders(state, items, kinds, remind, to_names, now)
     outgoing = route(state, items, now, policy)
     send = send or (lambda text, title: gateway.send(settings.gateway_url, settings.gateway_token, text,
                                                      session_key=settings.briefing_session_key, title=title))
@@ -213,4 +278,5 @@ async def _run(path, servers, settings, now, policy, to_names, rules, connect, s
     return sent
 
 
-__all__ = ["BATCH_TITLE", "Ctx", "Rule", "collect", "enabled", "parse", "plan", "required_tools", "run", "step_key"]
+__all__ = ["BATCH_TITLE", "Ctx", "Rule", "collect", "enabled", "parse", "plan", "remind_sender", "required_tools",
+           "routes", "run", "step_key", "to_reminders"]

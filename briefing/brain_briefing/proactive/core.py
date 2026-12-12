@@ -47,6 +47,9 @@ class Item:
     urgent: bool
     until: str | None = None  # ISO: quá mốc này thì tin không còn ý nghĩa (bỏ khỏi hàng chờ)
     title: str = ""  # tiêu đề tin (trống = tiêu đề của loại nhắc, engine điền)
+    # Lời nhắc thường có thể đi Lời nhắc iPhone thay vì phiên chat: {"key", "title", "due", "notes"} theo POST /remind
+    # của dịch vụ phone (remind.parse_request). Trống = mục này chỉ đi phiên chat.
+    reminder: dict | None = None
 
 
 @dataclass
@@ -119,6 +122,25 @@ class Policy:
         if self.quiet_start <= self.quiet_end:
             return self.quiet_start <= t < self.quiet_end
         return t >= self.quiet_start or t < self.quiet_end
+
+
+# ------------------------------------------------------------------ nơi nhận tin của từng loại nhắc
+# central-brain là nơi báo DUY NHẤT. Mỗi loại nhắc đi một trong hai nơi:
+#   chat      phiên chat central-brain trong App OpenClaw (kèm thông báo iPhone) — mặc định, và luôn dùng cho tin có
+#             nội dung gợi ý / câu gõ sẵn
+#   reminder  Lời nhắc iPhone (qua dịch vụ phone, POST /remind) cho lời nhắc thường, nếu đã cấu hình
+#             (COMM_RADAR_REMIND_TOKEN); chưa cấu hình, mục không có dữ liệu lời nhắc hay gửi lỗi thì đi phiên chat.
+ROUTES = ("chat", "reminder")
+
+
+def parse_routes(text: str | None) -> dict[str, str]:
+    """PROACTIVE_ROUTES="deadline=chat,unanswered=reminder" → {loại: nơi}. Mục sai bỏ qua."""
+    out: dict[str, str] = {}
+    for part in (text or "").split(","):
+        kind, _, where = part.partition("=")
+        if kind.strip() and where.strip() in ROUTES:
+            out[kind.strip()] = where.strip()
+    return out
 
 
 # ------------------------------------------------------------------ tiện ích đọc kết quả
