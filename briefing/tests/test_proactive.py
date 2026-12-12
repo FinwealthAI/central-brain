@@ -88,6 +88,8 @@ def test_claim_detection():
     ]
     items = proactive.claim_items(msgs)
     assert len(items) == 2 and "Ghi hồ sơ bồi thường" in items[0].text and not items[0].urgent
+    # bồi thường chỉ ghi ở Health (update_claim); ví không còn tool ghi bồi thường cho agent
+    assert "Health" in items[0].text and "private-finance" not in items[0].text
 
 
 def test_thp_cash_in_message():

@@ -96,7 +96,7 @@ tiêu đề, thông báo iPhone = tiêu đề + các từ đầu của tin. Thê
   (kể cả nhóm; comm-radar `get_contact_activity`, chỉ đếm giờ, người theo dõi khai báo `watched_contacts` trong
   `radar.yaml`, mặc định = người gửi chỉ đạo). Bộ nhắc chạy mỗi 5 phút nên tin chờ được báo sau 10–15 phút.
 **Tin tối 21:00**, chỉ gửi khi có mục: việc tồn hôm nay (comm-radar hạn tới hết hôm nay, lời nhắc iPhone tới hạn), sinh
-nhật / giỗ / cưới trong lịch trước 3 ngày, tin duyệt bồi thường bảo hiểm (gợi ý ghi vào private-finance), tin gấp vượt
+nhật / giỗ / cưới trong lịch trước 3 ngày, tin duyệt bồi thường bảo hiểm (gợi ý ghi hồ sơ bồi thường ở Health), tin gấp vượt
 giới hạn. Giờ yên lặng 22:00–07:00 giữ tin gấp tới 07:00; tối đa 8 tin gấp/ngày (`PROACTIVE_QUIET_HOURS=22:00-07:00`,
 `PROACTIVE_DAILY_MAX=8` trong .env).
 Mỗi điều kiện báo một lần (`data/notify/proactive.json`). Xem thử: `make dry-proactive`.

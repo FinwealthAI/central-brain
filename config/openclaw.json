@@ -327,7 +327,7 @@
         ],
       },
       },
-      // Health GHI (health_finwealth, cùng URL với "health", token MCP_AUTH_TOKEN): dinh dưỡng, nhập phiếu khám/xét nghiệm, bảo hiểm, bồi thường.
+      // Health GHI (health_finwealth, cùng URL với "health", token MCP_AUTH_TOKEN): dinh dưỡng, nhập phiếu khám/xét nghiệm, hồ sơ bồi thường.
       // Server "health" ở trên vẫn dùng token chỉ đọc cho bản tin. Tool không khớp READ_MCP → thẻ duyệt mỗi lần gọi.
       "health-write": {
         url: "${HEALTH_MCP_URL}",

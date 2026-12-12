@@ -109,7 +109,8 @@ def special_items(events: list[dict], today: date) -> list[Item]:
 
 
 def claim_items(messages: list[dict]) -> list[Item]:
-    """Tin/mail người khác gửi nói đã duyệt / chi trả bồi thường bảo hiểm."""
+    """Tin/mail người khác gửi nói đã duyệt / chi trả bồi thường bảo hiểm. Hồ sơ bồi thường chỉ ghi ở Health
+    (update_claim, sources.toml); ví không còn mở tool ghi bồi thường cho agent."""
     out = []
     for m in messages:
         text = str(m.get("text") or "")
@@ -125,8 +126,8 @@ def claim_items(messages: list[dict]) -> list[Item]:
         out.append(Item(
             key=key, kind="claim", urgent=False,
             text=f"🧾 Có tin duyệt bồi thường bảo hiểm ({m.get('time')}, {m.get('platform') or ''} {m.get('chat') or ''}"
-                 f"): «{snippet}». Muốn ghi vào private-finance thì mở chat gõ: \"Ghi hồ sơ bồi thường bảo hiểm từ tin "
-                 f"{m.get('time')}\"."))
+                 f"): «{snippet}». Muốn ghi hồ sơ bồi thường vào Health thì mở chat gõ: "
+                 f"\"Ghi hồ sơ bồi thường bảo hiểm từ tin {m.get('time')}\"."))
     return out
 
 
@@ -207,7 +208,8 @@ RULES = [
          lambda ctx: [AGENDA_STEP], _conflict, ("phone.get_agenda",), title="⚠️ Trùng lịch"),
     Rule("special", "phone", "mỗi lượt", "sinh nhật / giỗ / kỷ niệm trong lịch, trước 3 ngày — tin tối",
          lambda ctx: [AGENDA_STEP], _special, ("phone.get_agenda",), title="🎂 Ngày đặc biệt"),
-    Rule("claim", "comm-radar", "mỗi lượt", "tin/mail duyệt bồi thường bảo hiểm → gợi ý ghi private-finance — tin tối",
+    Rule("claim", "comm-radar", "mỗi lượt",
+         "tin/mail duyệt bồi thường bảo hiểm → gợi ý ghi hồ sơ bồi thường ở Health — tin tối",
          lambda ctx: list(CLAIM_STEPS), _claim, ("comm-radar.search_recent_discussions",),
          title="🧾 Bồi thường bảo hiểm"),
     Rule("leftover", "comm-radar", "21:00–22:00, một lần",
