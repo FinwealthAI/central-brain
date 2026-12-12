@@ -129,6 +129,8 @@ def load_env(rep: Report) -> dict[str, str]:
     rep.check(not provider, ".env không có biến kiểu nhà cung cấp model",
               f".env có {', '.join(provider)} — OpenClaw đọc biến dạng này để tự bật provider (vd OLLAMA_BASE_URL → "
               "ollama-cloud); xoá hoặc đổi tên")
+    rep.check(not env.get("FINWEALTH_MCP_TOKEN", "").strip(), ".env không còn tên cũ FINWEALTH_MCP_TOKEN",
+              ".env còn FINWEALTH_MCP_TOKEN: đổi thành FINWEALTH_VN_MCP_TOKEN (gateway chỉ đọc tên mới)")
     gemini = env.get("BRAIN_GEMINI_KEY", "")
     if gemini:
         rep.check(bool(GEMINI_KEY.fullmatch(gemini)), "BRAIN_GEMINI_KEY đúng dạng khoá Gemini API",

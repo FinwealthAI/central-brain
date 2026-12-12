@@ -124,3 +124,16 @@ def test_transport_allowed(url):
 def test_transport_rejected(url):
     with pytest.raises(TransportError):
         check_transport(url)
+
+
+def test_renamed_finwealth_token_falls_back_with_warning(tmp_path, capsys):
+    from brain_briefing import sources
+    f = tmp_path / "s.toml"
+    f.write_text('[servers.finwealth]\nurl = "https://example.invalid/mcp"\ntoken_env = "FINWEALTH_VN_MCP_TOKEN"\n',
+                 encoding="utf-8")
+    servers, _ = sources.load(f, {"FINWEALTH_MCP_TOKEN": "cu"})
+    assert servers["finwealth"].token == "cu"
+    assert "FINWEALTH_MCP_TOKEN đã đổi tên" in capsys.readouterr().err
+    servers, _ = sources.load(f, {"FINWEALTH_MCP_TOKEN": "cu", "FINWEALTH_VN_MCP_TOKEN": "moi"})
+    assert servers["finwealth"].token == "moi"
+    assert capsys.readouterr().err == ""

@@ -240,7 +240,7 @@
       finwealth: {
         url: "https://finwealth.vn/api/mcp/",
         transport: "streamable-http",
-        headers: { Authorization: "Bearer ${FINWEALTH_MCP_TOKEN}" },
+        headers: { Authorization: "Bearer ${FINWEALTH_VN_MCP_TOKEN}" },
         requestTimeoutMs: 30000,
         toolFilter: {
           include: [

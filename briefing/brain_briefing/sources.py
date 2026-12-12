@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -47,6 +48,21 @@ def _str(raw: Mapping[str, Any], key: str, where: str) -> str:
     return value.strip()
 
 
+# Biến token đã đổi tên: tên mới → tên cũ còn nhận trong một phiên bản (kèm cảnh báo).
+# FINWEALTH_MCP_TOKEN ở private_finance là token MCP của ví, ở đây từng là token finwealth.vn: đặt chung một file
+# env là dễ gửi nhầm token ví ra ngoài.
+RENAMED_TOKENS = {"FINWEALTH_VN_MCP_TOKEN": "FINWEALTH_MCP_TOKEN"}
+
+
+def _token(env: Mapping[str, str], name: str) -> str:
+    value = env.get(name, "")
+    old = RENAMED_TOKENS.get(name)
+    if not value.strip() and old and env.get(old, "").strip():
+        print(f"! {old} đã đổi tên thành {name}: đổi trong .env (bản sau bỏ tên cũ)", file=sys.stderr)
+        return env[old]
+    return value
+
+
 def load(path: Path, env: Mapping[str, str] | None = None) -> tuple[dict[str, Server], dict[str, list[Step]]]:
     env = os.environ if env is None else env
     try:
@@ -59,7 +75,7 @@ def load(path: Path, env: Mapping[str, str] | None = None) -> tuple[dict[str, Se
         if not isinstance(raw, dict):
             raise SourceError(f"servers.{name} phải là bảng")
         url = raw.get("url") or env.get(raw.get("url_env") or "", "")
-        token = env.get(raw.get("token_env") or "", "")
+        token = _token(env, raw.get("token_env") or "")
         if raw.get("enabled", True) is False:
             url = ""
         writes = raw.get("write_tools") or []

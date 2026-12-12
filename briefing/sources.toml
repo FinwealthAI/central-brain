@@ -10,7 +10,7 @@ token_env = "COMM_RADAR_MCP_TOKEN"
 
 [servers.finwealth]
 url = "https://finwealth.vn/api/mcp/"
-token_env = "FINWEALTH_MCP_TOKEN"
+token_env = "FINWEALTH_VN_MCP_TOKEN"
 
 [servers.private-finance]
 url_env = "PRIVATE_FINANCE_MCP_URL"

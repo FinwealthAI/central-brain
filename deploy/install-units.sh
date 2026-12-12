@@ -51,6 +51,10 @@ aliases_dir="$(dirname "$aliases")"
 gemini_flag=()
 if [ -n "$(env_get BRAIN_GEMINI_KEY)" ]; then gemini_flag=(--gemini); else echo "! Chưa có BRAIN_GEMINI_KEY: không mở mạng tới Gemini"; fi
 
+if [ -n "$(env_get FINWEALTH_MCP_TOKEN)" ] && [ -z "$(env_get FINWEALTH_VN_MCP_TOKEN)" ]; then
+  die "FINWEALTH_MCP_TOKEN đã đổi tên: đổi thành FINWEALTH_VN_MCP_TOKEN trong .env (gateway chỉ đọc tên mới)"
+fi
+
 backup_dir="$(env_get BACKUP_DIR)"
 units=(central-brain-gateway.service central-brain-guard.service central-brain-guard.path central-brain-guard.timer
        central-brain-digest.service central-brain-digest.timer central-brain-notify@.service central-brain-phone.service
