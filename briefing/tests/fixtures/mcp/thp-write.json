@@ -1,0 +1,147 @@
+{
+ "base_date": "2026-12-14",
+ "fake": true,
+ "server": "thp-write",
+ "tools": {
+  "add_plan_order": {
+   "params": {},
+   "responses": [
+    {
+     "result": {
+      "note": "server giả: không ghi gì",
+      "ok": true
+     }
+    }
+   ],
+   "write": true
+  },
+  "cancel_plan_order": {
+   "params": {},
+   "responses": [
+    {
+     "result": {
+      "note": "server giả: không ghi gì",
+      "ok": true
+     }
+    }
+   ],
+   "write": true
+  },
+  "confirm_plan_order_done": {
+   "params": {},
+   "responses": [
+    {
+     "result": {
+      "note": "server giả: không ghi gì",
+      "ok": true
+     }
+    }
+   ],
+   "write": true
+  },
+  "get_job_status": {
+   "params": {},
+   "responses": [
+    {
+     "result": {
+      "items": []
+     }
+    }
+   ],
+   "write": false
+  },
+  "get_plan": {
+   "params": {},
+   "responses": [
+    {
+     "result": {
+      "items": []
+     }
+    }
+   ],
+   "write": false
+  },
+  "get_receive_pending": {
+   "params": {},
+   "responses": [
+    {
+     "result": {
+      "items": []
+     }
+    }
+   ],
+   "write": false
+  },
+  "list_inbox_files": {
+   "params": {},
+   "responses": [
+    {
+     "result": {
+      "items": []
+     }
+    }
+   ],
+   "write": false
+  },
+  "record_monthly_fees": {
+   "params": {},
+   "responses": [
+    {
+     "result": {
+      "note": "server giả: không ghi gì",
+      "ok": true
+     }
+    }
+   ],
+   "write": true
+  },
+  "run_daily_report": {
+   "params": {},
+   "responses": [
+    {
+     "result": {
+      "note": "server giả: không ghi gì",
+      "ok": true
+     }
+    }
+   ],
+   "write": true
+  },
+  "run_msup_plan_image": {
+   "params": {},
+   "responses": [
+    {
+     "result": {
+      "note": "server giả: không ghi gì",
+      "ok": true
+     }
+    }
+   ],
+   "write": true
+  },
+  "run_msup_report": {
+   "params": {},
+   "responses": [
+    {
+     "result": {
+      "note": "server giả: không ghi gì",
+      "ok": true
+     }
+    }
+   ],
+   "write": true
+  },
+  "set_receive_date": {
+   "params": {},
+   "responses": [
+    {
+     "result": {
+      "note": "server giả: không ghi gì",
+      "ok": true
+     }
+    }
+   ],
+   "write": true
+  }
+ }
+}

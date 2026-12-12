@@ -129,6 +129,11 @@ data/         (gitignore) state/ (OpenClaw), workspace/ (agent), workspace.git/ 
 vendor/       (gitignore) mã nguồn OpenClaw đã build
 ```
 
+Dữ liệu mẫu để thử / so sánh nhánh (toàn bộ là dữ liệu giả, không đụng `data/`): `cd briefing && python
+scripts/sample_data.py --out /tmp/cb-sample` tạo kết quả MCP giả, kho phone, hàng đợi lời nhắc, trạng thái nhắc chủ
+động và `.env` giả; `scripts/fake_mcp.py` dựng server MCP giả từ đó; `scripts/sample_scenarios.py --repo <bản mã>
+--data /tmp/cb-sample --out <thư mục>` chạy bản tin không LLM, nhắc chủ động ở giờ cố định, check-tokens… để `diff`.
+
 ## Phần riêng của từng người: sửa ở đâu
 
 Code và `config/openclaw.json` không chứa tên, máy, IP hay khoá của ai. Người dùng mới chỉ sửa các chỗ không commit:

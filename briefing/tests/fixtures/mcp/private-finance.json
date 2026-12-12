@@ -1,0 +1,165 @@
+{
+ "base_date": "2026-12-14",
+ "fake": true,
+ "server": "private-finance",
+ "tools": {
+  "get_budgets": {
+   "params": {},
+   "responses": [
+    {
+     "result": {
+      "budgets": [
+       {
+        "category": "Ăn uống",
+        "limit": 8000000,
+        "over": false,
+        "spent": 5000000
+       },
+       {
+        "category": "Mua sắm",
+        "limit": 3000000,
+        "over": true,
+        "spent": 3600000
+       },
+       {
+        "category": "Đi lại",
+        "limit": 2000000,
+        "over": false,
+        "spent": 1200000
+       },
+       {
+        "category": "Y tế",
+        "limit": 2000000,
+        "over": false,
+        "spent": 1900000
+       }
+      ],
+      "month": "2026-12"
+     }
+    }
+   ],
+   "write": false
+  },
+  "get_credit_cards": {
+   "params": {},
+   "responses": [
+    {
+     "result": {
+      "cards": [
+       {
+        "balance": 5400000,
+        "limit": 50000000,
+        "name": "Thẻ Ví Dụ Visa",
+        "statement_due": "2026-12-17"
+       },
+       {
+        "balance": 0,
+        "limit": 30000000,
+        "name": "Thẻ Mẫu Master",
+        "statement_due": "2027-01-01"
+       }
+      ]
+     }
+    }
+   ],
+   "write": false
+  },
+  "get_debts": {
+   "params": {},
+   "responses": [
+    {
+     "result": {
+      "debts": [
+       {
+        "monthly": 5000000,
+        "name": "Vay mua xe (giả)",
+        "next_due": "2026-12-25",
+        "remaining": 120000000
+       }
+      ]
+     }
+    }
+   ],
+   "write": false
+  },
+  "get_financial_overview": {
+   "params": {},
+   "responses": [
+    {
+     "result": {
+      "income": 40000000,
+      "month": "2026-12",
+      "net_worth_change": 3000000,
+      "note": "số giả",
+      "spent": 18000000
+     }
+    }
+   ],
+   "write": false
+  },
+  "get_goals": {
+   "params": {},
+   "responses": [
+    {
+     "result": {
+      "goals": [
+       {
+        "name": "Quỹ học cho Bé An",
+        "saved": 90000000,
+        "target": 300000000
+       }
+      ]
+     }
+    }
+   ],
+   "write": false
+  },
+  "get_insurance": {
+   "params": {},
+   "responses": [
+    {
+     "result": {
+      "policies": [
+       {
+        "insurer": "Bảo hiểm Ví Dụ",
+        "name": "Bảo hiểm nhân thọ (giả)",
+        "next_due": "2026-12-24",
+        "premium": 12000000,
+        "value": 45000000
+       }
+      ]
+     }
+    }
+   ],
+   "write": false
+  },
+  "get_upcoming": {
+   "params": {},
+   "responses": [
+    {
+     "result": {
+      "items": [
+       {
+        "amount": 8600000,
+        "due": "2026-12-17",
+        "name": "Thẻ tín dụng Ví Dụ Visa"
+       },
+       {
+        "amount": 12000000,
+        "due": "2026-12-24",
+        "name": "Phí bảo hiểm nhân thọ (giả)"
+       },
+       {
+        "amount": 6500000,
+        "due": "2026-12-13",
+        "name": "Học phí Bé An",
+        "overdue": true
+       }
+      ]
+     }
+    }
+   ],
+   "write": false
+  }
+ }
+}

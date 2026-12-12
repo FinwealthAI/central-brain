@@ -1,0 +1,282 @@
+{
+ "base_date": "2026-12-14",
+ "fake": true,
+ "server": "comm-radar",
+ "tools": {
+  "get_contact_activity": {
+   "params": {
+    "hours": 12
+   },
+   "responses": [
+    {
+     "result": {
+      "contacts": [
+       {
+        "chats": [
+         {
+          "chat": "Trần Thị B",
+          "chat_type": "direct",
+          "platform": "zalo",
+          "waiting": [
+           {
+            "text": "Em xem giúp chị lệnh DDD nhé",
+            "time": "2026-12-14 09:05"
+           }
+          ]
+         }
+        ],
+        "my_first_today": null,
+        "name": "Trần Thị B"
+       }
+      ]
+     }
+    }
+   ],
+   "write": false
+  },
+  "get_pending_requests": {
+   "params": {
+    "limit": 10
+   },
+   "responses": [
+    {
+     "result": {
+      "requests": [
+       {
+        "id": "p-1",
+        "platform": "gmail",
+        "received": "2026-12-14 07:50",
+        "title": "KH-B nhờ gửi lại bản hợp đồng đã ký"
+       },
+       {
+        "id": "p-2",
+        "platform": "zalo",
+        "received": "2026-12-13 21:05",
+        "title": "Nhóm-01 hỏi lịch họp tuần sau"
+       }
+      ]
+     }
+    }
+   ],
+   "write": false
+  },
+  "get_radar_health": {
+   "params": {},
+   "responses": [
+    {
+     "result": {
+      "checked_at": "2026-12-14 07:00",
+      "ok": true,
+      "sources": {
+       "gmail": "ok",
+       "telegram": "trễ 2 giờ",
+       "whatsapp": "ok",
+       "zalo": "ok"
+      }
+     }
+    }
+   ],
+   "write": false
+  },
+  "list_broker_events": {
+   "params": {
+    "days": 3,
+    "kind": ""
+   },
+   "responses": [
+    {
+     "result": {
+      "events": [
+       {
+        "detail": "CTCK Ví Dụ báo đã phân bổ cổ phiếu thưởng CCC vào tài khoản",
+        "effective_date": "2026-12-13",
+        "kind": "share_allocation",
+        "record_date": "2026-11-24",
+        "symbol": "CCC"
+       }
+      ]
+     }
+    }
+   ],
+   "write": false
+  },
+  "list_tasks": {
+   "params": {
+    "due_within_hours": 0,
+    "limit": 20,
+    "status": "active"
+   },
+   "responses": [
+    {
+     "match": {
+      "status": "done"
+     },
+     "result": {
+      "status": "done",
+      "tasks": [
+       {
+        "done_at": "2026-12-12 16:00",
+        "id": 101,
+        "requester": "KH-A",
+        "status": "done",
+        "title": "Gửi biên bản họp quý"
+       },
+       {
+        "done_at": "2026-12-11 10:00",
+        "id": 102,
+        "kind": "self_commitment",
+        "status": "done",
+        "title": "Gia hạn hợp đồng bảo hiểm xe"
+       }
+      ]
+     }
+    },
+    {
+     "result": {
+      "status": "active",
+      "tasks": [
+       {
+        "chat": "KH-A",
+        "deadline": "2026-12-14 12:00",
+        "id": 201,
+        "kind": "request",
+        "platform": "zalo",
+        "requester": "KH-A",
+        "status": "open",
+        "title": "Gửi báo giá bảo hiểm sức khoẻ cho KH-A"
+       },
+       {
+        "chat": "Gia đình",
+        "deadline": "2026-12-14 18:00",
+        "id": 202,
+        "kind": "self_commitment",
+        "platform": "telegram",
+        "status": "open",
+        "title": "Nộp hồ sơ tái khám cho Bé An"
+       },
+       {
+        "chat": "Sếp-D",
+        "deadline": "2026-12-13 17:00",
+        "id": 203,
+        "kind": "request",
+        "platform": "gmail",
+        "requester": "Sếp-D",
+        "status": "open",
+        "title": "Đối chiếu sao kê thẻ tín dụng"
+       },
+       {
+        "chat": "Nhóm-01",
+        "deadline": "2026-12-19 09:00",
+        "id": 204,
+        "kind": "request",
+        "platform": "zalo",
+        "requester": "Nhóm-01",
+        "status": "open",
+        "title": "Chuẩn bị tài liệu họp tuần sau"
+       },
+       {
+        "chat": "KH-B",
+        "deadline": "2026-12-14 11:00",
+        "id": 205,
+        "kind": "request",
+        "platform": "zalo",
+        "requester": "KH-B",
+        "status": "likely_done",
+        "title": "Gọi lại cho KH-B"
+       }
+      ]
+     }
+    }
+   ],
+   "write": false
+  },
+  "list_trade_directives": {
+   "params": {
+    "hours": 24
+   },
+   "responses": [
+    {
+     "result": {
+      "directives": [
+       {
+        "action": "buy",
+        "amount": "20 triệu",
+        "chat": "Nhóm đầu tư",
+        "id": "d-1",
+        "portfolio": "msup",
+        "price": 25000,
+        "quote": "Mua DDD giá 25 nhé em",
+        "symbol": "DDD",
+        "time": "2026-12-14 08:40"
+       }
+      ]
+     }
+    }
+   ],
+   "write": false
+  },
+  "search_recent_discussions": {
+   "params": {
+    "chat_name": "",
+    "days": 3,
+    "limit": 20,
+    "query": ""
+   },
+   "responses": [
+    {
+     "match": {
+      "query": "bồi thường"
+     },
+     "result": {
+      "messages": [
+       {
+        "chat": "Bảo hiểm Ví Dụ",
+        "platform": "gmail",
+        "sender": "KH-C",
+        "text": "Hồ sơ bồi thường số BT-0001 đã được duyệt chi trả 2.900.000 đồng.",
+        "time": "2026-12-13 16:05"
+       },
+       {
+        "chat": "Bảo hiểm Ví Dụ",
+        "platform": "gmail",
+        "sender": "TÔI",
+        "text": "Cho hỏi hồ sơ bồi thường BT-0001 đã được duyệt chưa?",
+        "time": "2026-12-13 09:00"
+       }
+      ]
+     }
+    },
+    {
+     "match": {
+      "query": "claim"
+     },
+     "result": {
+      "messages": []
+     }
+    },
+    {
+     "match": {
+      "chat_name": "Nhóm chứng từ"
+     },
+     "result": {
+      "messages": [
+       {
+        "chat": "Nhóm chứng từ",
+        "platform": "viber",
+        "sender": "TÔI",
+        "text": "Nhờ soạn chứng từ rút tiền cổ tức AAA giúp mình",
+        "time": "2026-12-14 10:15"
+       }
+      ]
+     }
+    },
+    {
+     "result": {
+      "messages": []
+     }
+    }
+   ],
+   "write": false
+  }
+ }
+}

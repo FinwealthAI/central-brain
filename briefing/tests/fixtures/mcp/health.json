@@ -1,0 +1,88 @@
+{
+ "base_date": "2026-12-14",
+ "fake": true,
+ "server": "health",
+ "tools": {
+  "get_claims": {
+   "params": {},
+   "responses": [
+    {
+     "result": {
+      "claims": [
+       {
+        "amount": 2900000,
+        "id": "CL-1",
+        "insurer": "Bảo hiểm Ví Dụ",
+        "member": "Bố",
+        "status": "đã duyệt",
+        "visit": "2026-12-04"
+       }
+      ]
+     }
+    }
+   ],
+   "write": false
+  },
+  "get_upcoming_health": {
+   "params": {
+    "days": 14
+   },
+   "responses": [
+    {
+     "result": {
+      "days": 14,
+      "medications": [
+       {
+        "member": "Bố",
+        "name": "Thuốc huyết áp (giả)",
+        "next_due": "2026-12-14 20:00",
+        "overdue": false,
+        "times": [
+         "08:00",
+         "20:00"
+        ]
+       },
+       {
+        "last_taken": "2026-12-13 07:00",
+        "member": "Bé An",
+        "name": "Siro ho (giả)",
+        "overdue": true,
+        "times": [
+         "07:00"
+        ]
+       }
+      ],
+      "revisits": [
+       {
+        "date": "2026-12-14",
+        "member": "Bố",
+        "time": "14:00",
+        "what": "Tái khám tim mạch"
+       },
+       {
+        "date": "2026-12-17",
+        "member": "Bé An",
+        "what": "Tái khám tai mũi họng"
+       }
+      ],
+      "vaccines": [
+       {
+        "date": "2026-12-24",
+        "member": "Bé An",
+        "name": "Mũi nhắc 5 trong 1",
+        "status": "upcoming"
+       },
+       {
+        "date": "2026-12-12",
+        "member": "Mẹ",
+        "name": "Cúm mùa",
+        "status": "overdue"
+       }
+      ]
+     }
+    }
+   ],
+   "write": false
+  }
+ }
+}
