@@ -37,14 +37,13 @@ write_tools = [
 # MCP GHI của Health (health_finwealth, token MCP_AUTH_TOKEN) và ví cá nhân (mcp-admin.js token --write --privacy off):
 # CÙNG URL với server đọc, chỉ khác token. Agent gọi khi chủ yêu cầu, mỗi lần qua thẻ duyệt.
 # Bản tin / nhắc chủ động KHÔNG dùng hai server này. Thiếu token → bỏ qua.
-# Bảo hiểm chỉ ghi ở một nơi: ví giữ hợp đồng, phí, giá trị, BHXH (propose_insurance_value); Health giữ hồ sơ bồi
-# thường gắn lần khám (update_claim). set_insurance (Health) và propose_insurance_claim (ví) không mở cho agent.
+# Bảo hiểm chỉ ghi ở ví (quyết định 3, 12/12/2026): giá trị hợp đồng và hồ sơ bồi thường qua propose_insurance_value /
+# propose_insurance_claim. Health tự nhập bảo hiểm từ ví qua MCP và không ghi bảo hiểm: set_insurance, update_claim không mở.
 [servers.health-write]
 url_env = "HEALTH_MCP_URL"
 token_env = "HEALTH_WRITE_MCP_TOKEN"
 write_tools = [
   "set_nutrition", "prepare_import", "extract_document", "commit_import", "discard_import",
-  "update_claim",
 ]
 
 [servers.private-finance-write]
@@ -52,7 +51,7 @@ url_env = "PRIVATE_FINANCE_MCP_URL"
 token_env = "PRIVATE_FINANCE_WRITE_MCP_TOKEN"
 write_tools = [
   "propose_transactions", "propose_update_transactions", "propose_delete_transactions",
-  "propose_card_config", "propose_card_statement", "propose_insurance_value",
+  "propose_card_config", "propose_card_statement", "propose_insurance_value", "propose_insurance_claim",
   "propose_goal_entry", "propose_goal_breakdown", "confirm_proposal", "discard_proposal",
 ]
 

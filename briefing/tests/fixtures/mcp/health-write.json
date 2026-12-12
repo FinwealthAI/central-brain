@@ -132,31 +132,7 @@
    ],
    "write": true
   },
-  "set_insurance": {
-   "params": {},
-   "responses": [
-    {
-     "result": {
-      "note": "server giả: không ghi gì",
-      "ok": true
-     }
-    }
-   ],
-   "write": true
-  },
   "set_nutrition": {
-   "params": {},
-   "responses": [
-    {
-     "result": {
-      "note": "server giả: không ghi gì",
-      "ok": true
-     }
-    }
-   ],
-   "write": true
-  },
-  "update_claim": {
    "params": {},
    "responses": [
     {

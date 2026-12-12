@@ -327,7 +327,7 @@
         ],
       },
       },
-      // Health GHI (health_finwealth, cùng URL với "health", token MCP_AUTH_TOKEN): dinh dưỡng, nhập phiếu khám/xét nghiệm, hồ sơ bồi thường.
+      // Health GHI (health_finwealth, cùng URL với "health", token MCP_AUTH_TOKEN): dinh dưỡng, nhập phiếu khám/xét nghiệm. Không ghi bảo hiểm.
       // Server "health" ở trên vẫn dùng token chỉ đọc cho bản tin. Tool không khớp READ_MCP → thẻ duyệt mỗi lần gọi.
       "health-write": {
         url: "${HEALTH_MCP_URL}",
@@ -340,8 +340,6 @@
             "set_nutrition",
             // nhập phiếu: prepare_import / extract_document → commit_import (hoặc discard_import)
             "prepare_import", "extract_document", "commit_import", "discard_import",
-            // bảo hiểm: Health chỉ giữ hồ sơ bồi thường; hợp đồng, phí, giá trị ghi ở ví (xem sources.toml)
-            "update_claim",
           ],
         },
       },
@@ -356,8 +354,8 @@
           include: [
             "propose_transactions", "propose_update_transactions", "propose_delete_transactions",
             "propose_card_config", "propose_card_statement",
-            // bảo hiểm: ví giữ hợp đồng, phí, giá trị; hồ sơ bồi thường ghi ở Health
-            "propose_insurance_value",
+            // bảo hiểm chỉ ghi ở ví (giá trị, hồ sơ bồi thường); Health tự nhập lại qua MCP, không ghi bảo hiểm
+            "propose_insurance_value", "propose_insurance_claim",
             "propose_goal_entry", "propose_goal_breakdown",
             "confirm_proposal", "discard_proposal",
           ],

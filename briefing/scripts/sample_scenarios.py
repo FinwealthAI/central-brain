@@ -11,7 +11,7 @@ Kịch bản (mỗi kịch bản một file trong --out):
   settings.json     nạp Settings + sources.toml từ các biến thể .env (bí danh, token finwealth tên mới/cũ)
   write_tools.json  tool ghi được mở: write_tools trong sources.toml, toolFilter.include trong openclaw.json (cần node)
   briefing.txt      bản tin sáng / tổng kết tuần dựng KHÔNG LLM: kết quả từng bước sources.toml, đã đổi bí danh → tên
-  check_tokens.txt  brain-briefing check-tokens trên các server giả (có tool ghi set_insurance / propose_insurance_claim)
+  check_tokens.txt  brain-briefing check-tokens trên các server giả
   proactive_list.txt  `proactive --list` với / không cấu hình riêng (TRADE_DIRECTIVE_INVESTOR, PROACTIVE_CASH_CHATS)
   proactive_run.json  các lượt nhắc chủ động ở thời điểm cố định: tin gửi, tool đã gọi, trạng thái cuối
   stores.json       kho phone (phone.sqlite) và hàng đợi lời nhắc (remind.sqlite)

@@ -278,9 +278,8 @@ def fixtures(base: date = BASE_DATE) -> dict[str, dict]:
         "get_claims": ro({}, {"result": claims}),
     }
     health_write = {**health, **{name: wr() for name in (
-        "set_nutrition", "prepare_import", "extract_document", "commit_import", "discard_import", "update_claim",
-        # server Health thật vẫn có set_insurance; central-brain không mở cho agent (sources.toml) → check-tokens thấy
-        "set_insurance")}}
+        # Health không ghi bảo hiểm nữa (set_insurance, update_claim tắt trên server từ 12/12/2026)
+        "set_nutrition", "prepare_import", "extract_document", "commit_import", "discard_import")}}
 
     budgets = [("Ăn uống", 8_000_000), ("Mua sắm", 3_000_000), ("Đi lại", 2_000_000), ("Y tế", 2_000_000)]
     wallet = {
@@ -310,10 +309,8 @@ def fixtures(base: date = BASE_DATE) -> dict[str, dict]:
     }
     wallet_write = {**wallet, **{name: wr() for name in (
         "propose_transactions", "propose_update_transactions", "propose_delete_transactions", "propose_card_config",
-        "propose_card_statement", "propose_insurance_value", "propose_goal_entry", "propose_goal_breakdown",
-        "confirm_proposal", "discard_proposal",
-        # ví thật vẫn có propose_insurance_claim; central-brain không mở cho agent → check-tokens thấy
-        "propose_insurance_claim")}}
+        "propose_card_statement", "propose_insurance_value", "propose_insurance_claim", "propose_goal_entry",
+        "propose_goal_breakdown", "confirm_proposal", "discard_proposal")}}
 
     finwealth = {
         "get_portfolio_health": ro({}, {"result": {"score": 72, "risk": "trung bình", "note": "số giả"}}),
