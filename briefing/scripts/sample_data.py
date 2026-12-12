@@ -188,6 +188,11 @@ def fixtures(base: date = BASE_DATE) -> dict[str, dict]:
              "received": c.at(0, 7, 50)},
             {"id": "p-2", "title": "Nhóm-01 hỏi lịch họp tuần sau", "platform": "zalo", "received": c.at(-1, 21, 5)},
         ]}}),
+        "list_handoff_tasks": ro({"state": "ready", "limit": 20}, {"result": {"count": 1, "tasks": [
+            {"id": 204, "status": "open", "kind": "request", "title": "Tổng hợp danh mục tháng 11 cho KH-A",
+             "requester": "KH-A", "platform": "zalo", "chat": "KH-A", "deadline": c.at(2, 17), "urgency": "normal",
+             "confidence": 0.92, "handoff": "ready", "handoff_kind": "prep"},
+        ]}}),
         "get_radar_health": ro({}, {"result": {"ok": True, "sources": {
             "zalo": "ok", "gmail": "ok", "telegram": "trễ 2 giờ", "whatsapp": "ok"}, "checked_at": c.at(0, 7)}}),
         "search_recent_discussions": ro(

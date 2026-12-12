@@ -3,9 +3,9 @@ rồi nối vào ALL bên dưới (xem hướng dẫn trong proactive/__init__.p
 
 from __future__ import annotations
 
-from . import msup, personal, thp
+from . import handoff, msup, personal, thp
 
-ALL = [*personal.RULES, *thp.RULES, *msup.RULES]
+ALL = [*personal.RULES, *handoff.RULES, *thp.RULES, *msup.RULES]
 
 kinds = [r.kind for r in ALL]
 if len(set(kinds)) != len(kinds):  # khoá mốc / Item.kind phải duy nhất

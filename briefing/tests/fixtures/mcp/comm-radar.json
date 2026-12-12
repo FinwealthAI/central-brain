@@ -100,6 +100,36 @@
    ],
    "write": false
   },
+  "list_handoff_tasks": {
+   "params": {
+    "limit": 20,
+    "state": "ready"
+   },
+   "responses": [
+    {
+     "result": {
+      "count": 1,
+      "tasks": [
+       {
+        "chat": "KH-A",
+        "confidence": 0.92,
+        "deadline": "2026-12-16 17:00",
+        "handoff": "ready",
+        "handoff_kind": "prep",
+        "id": 204,
+        "kind": "request",
+        "platform": "zalo",
+        "requester": "KH-A",
+        "status": "open",
+        "title": "Tổng hợp danh mục tháng 11 cho KH-A",
+        "urgency": "normal"
+       }
+      ]
+     }
+    }
+   ],
+   "write": false
+  },
   "list_tasks": {
    "params": {
     "due_within_hours": 0,

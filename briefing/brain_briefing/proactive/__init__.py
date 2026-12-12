@@ -6,6 +6,7 @@ Bố cục (quy hoạch cho nhiều dự án con):
   engine.py   Rule + Ctx: gom bước đọc của mọi loại nhắc → gọi MCP một lần (bước trùng gọi một lần) → mỗi loại tự xét
   rules/      một module cho mỗi dự án con, mỗi module một danh sách RULES:
                 personal.py  việc & lịch cá nhân (comm-radar, phone)
+                handoff.py   việc comm-radar tự nhận, giao trợ lý chuẩn bị (comm-radar)
                 thp.py       THP (thp_mcp)
                 msup.py      nhà đầu tư riêng, TRADE_DIRECTIVE_INVESTOR (comm-radar + lịch giao dịch THP)
 Xem danh mục đang chạy: `brain-briefing proactive --list`. Tắt bớt: PROACTIVE_DISABLE="unanswered,thp" (theo loại nhắc
@@ -72,7 +73,9 @@ async def run(servers: dict[str, sources.Server], settings: Any, now: datetime, 
     """Một lượt: thu thập → xếp → gửi. Trả số tin đã gửi (xem engine.run)."""
     return await engine.run(servers, settings, now, policy, to_names, active_rules() if rules is None else rules,
                             connect=connect, send=send, dry_run=dry_run,
-                            options={"cash_chats": os.environ.get("PROACTIVE_CASH_CHATS")})
+                            options={"cash_chats": os.environ.get("PROACTIVE_CASH_CHATS"),
+                                     "handoff_url": getattr(settings, "handoff_url", ""),
+                                     "handoff_token": getattr(settings, "handoff_token", "")})
 
 
 def describe(rules: list[Rule] | None = None) -> str:
