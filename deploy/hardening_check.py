@@ -47,6 +47,8 @@ FORBIDDEN_ENV = set(KILL_SWITCHES) | {
     # alias-guard: chỉ systemd đặt (bảng bí danh, nơi tìm thư viện, file ghi payload kiểm tra)
     "CENTRAL_BRAIN_ALIASES", "OPENCLAW_ENTRY", "CENTRAL_BRAIN_PAYLOAD_AUDIT",
 }
+# biến có trong .env nhưng unit gateway bỏ (UnsetEnvironment=): chỉ dịch vụ riêng dùng, agent không cần biết
+GATEWAY_UNSET = {"SETTINGS_WEB_PASSWORD", "COMM_RADAR_PROMPT_TOKEN"}
 LOCAL_PROVIDERS = {"ollama", "lmstudio"}
 GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta"
 GEMINI_HOST = "generativelanguage.googleapis.com"
@@ -170,7 +172,7 @@ def load_env(rep: Report) -> dict[str, str]:
 def openclaw_env(env: dict[str, str]) -> dict[str, str]:
     data = ROOT / "data"
     out = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LANG": "C.UTF-8", "NODE_NO_WARNINGS": "1"}
-    out.update({k: v for k, v in env.items() if k not in FORBIDDEN_ENV and k != "SETTINGS_WEB_PASSWORD"})
+    out.update({k: v for k, v in env.items() if k not in FORBIDDEN_ENV and k not in GATEWAY_UNSET})
     out.update(KILL_SWITCHES)
     out.update({"CENTRAL_BRAIN_DIR": str(ROOT), "CENTRAL_BRAIN_WORKSPACE": str(data / "workspace"),
                 "OPENCLAW_CONFIG_PATH": str(ROOT / "config" / "openclaw.json"),
@@ -775,6 +777,10 @@ def check_runtime(rep: Report, env: dict[str, str]) -> None:
                   "SETTINGS_WEB_PASSWORD dưới 16 ký tự — đặt lại (openssl rand -base64 24)")
         rep.check(listen.rpartition(":")[0] in ("127.0.0.1", "localhost", "[::1]"), "trang cài đặt chỉ nghe 127.0.0.1",
                   f"SETTINGS_WEB_LISTEN={listen} — chỉ được 127.0.0.1 (ra ngoài dùng tailscale serve)")
+    if env.get("COMM_RADAR_PROMPT_TOKEN") and env.get("BRAIN_GEMINI_KEY"):  # đề xuất prompt cho comm-radar
+        units.append("central-brain-prompttune.timer")
+        rep.check(len(env["COMM_RADAR_PROMPT_TOKEN"]) >= 24, "COMM_RADAR_PROMPT_TOKEN đủ dài",
+                  "COMM_RADAR_PROMPT_TOKEN dưới 24 ký tự — đặt lại (openssl rand -hex 24), cùng giá trị PROMPT_TUNE_TOKEN bên comm-radar")
     for unit in units:
         state = systemd_props(unit, ["ActiveState"]).get("ActiveState")
         rep.check(state == "active", f"{unit} đang bật", f"{unit}: {state}")

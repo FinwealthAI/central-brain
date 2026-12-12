@@ -78,7 +78,8 @@ units=(central-brain-maskproxy.service central-brain-gateway.service central-bra
        central-brain-digest.service central-brain-digest.timer central-brain-notify@.service central-brain-phone.service
        central-brain-pushrelay.socket central-brain-pushrelay.service central-brain-cronwatch.service
        central-brain-cronwatch.timer central-brain-proactive.service central-brain-proactive.timer
-       central-brain-aliases.service central-brain-aliases.timer central-brain-settings.service)
+       central-brain-aliases.service central-brain-aliases.timer central-brain-settings.service
+       central-brain-prompttune.service central-brain-prompttune.timer)
 enable=(central-brain-maskproxy.service central-brain-gateway.service central-brain-guard.path central-brain-guard.timer central-brain-digest.timer
         central-brain-pushrelay.socket central-brain-cronwatch.timer central-brain-proactive.timer central-brain-aliases.timer)
 if [ -n "$(env_get PHONE_INGEST_TOKEN)" ]; then
@@ -92,6 +93,15 @@ if [ -n "$(env_get SETTINGS_WEB_PASSWORD)" ]; then
 else
   systemctl disable --now central-brain-settings.service 2>/dev/null || true
   echo "! Chưa đặt SETTINGS_WEB_PASSWORD: chưa bật trang cài đặt (127.0.0.1:8740)"
+fi
+# đề xuất prompt trích việc cho comm-radar: cần token chung với comm-radar (PROMPT_TUNE_TOKEN) và khoá Gemini
+if [ -n "$(env_get COMM_RADAR_PROMPT_TOKEN)" ] && [ "$gemini" = 1 ]; then
+  enable+=(central-brain-prompttune.timer)
+  prompttune=1
+else
+  systemctl disable --now central-brain-prompttune.timer 2>/dev/null || true
+  prompttune=0
+  echo "! Chưa đặt COMM_RADAR_PROMPT_TOKEN (hoặc BRAIN_GEMINI_KEY): chưa bật đề xuất prompt cho comm-radar"
 fi
 
 # dọn unit đã bỏ: cầu nối agy (phiên chạy lệnh trên PC), bản tin Python (nay là cron của OpenClaw)
@@ -159,6 +169,7 @@ systemctl enable "${enable[@]}"
 if [ "$start" = 1 ]; then
   if [ -n "$(env_get PHONE_INGEST_TOKEN)" ]; then systemctl restart central-brain-phone.service; fi
   if [ -n "$(env_get SETTINGS_WEB_PASSWORD)" ]; then systemctl restart central-brain-settings.service; fi
+  if [ "$prompttune" = 1 ]; then systemctl start central-brain-prompttune.timer; fi
   systemctl stop central-brain-pushrelay.service 2>/dev/null || true
   systemctl restart central-brain-pushrelay.socket
   systemctl restart central-brain-maskproxy.service

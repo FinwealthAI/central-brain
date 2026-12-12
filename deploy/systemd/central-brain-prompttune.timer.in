@@ -1,0 +1,13 @@
+# Mỗi 10 phút hỏi comm-radar có gói lỗi chờ đề xuất không (chủ bấm "Nhờ Google đề xuất" ở trang /prompt bên comm-radar).
+# Không có gói thì không gọi Gemini. Chạy ngay: brain-briefing prompt-tune.
+[Unit]
+Description=central-brain: hỏi comm-radar có cần đề xuất prompt không
+
+[Timer]
+OnBootSec=3min
+OnCalendar=*:0/10
+AccuracySec=1min
+Unit=central-brain-prompttune.service
+
+[Install]
+WantedBy=timers.target
