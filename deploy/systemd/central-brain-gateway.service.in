@@ -22,6 +22,8 @@ Environment=HOME=@DIR@/data/state/home XDG_CACHE_HOME=@DIR@/data/state/home/.cac
 # không tự cập nhật, không thống kê, không mDNS, không cron chạy lệnh trên máy
 Environment=OPENCLAW_NO_AUTO_UPDATE=1 DO_NOT_TRACK=1 CLAWHUB_DISABLE_TELEMETRY=1 OPENCLAW_DISABLE_BONJOUR=1
 Environment=OPENCLAW_DISABLE_CRON_HOST_EXECUTION=1
+# mật khẩu trang cài đặt: chỉ dịch vụ settings dùng, agent không cần biết
+UnsetEnvironment=SETTINGS_WEB_PASSWORD
 # plugin alias-guard: bảng bí danh (thư mục gắn chỉ đọc bên dưới) + nơi tìm thư viện yaml của OpenClaw
 Environment=CENTRAL_BRAIN_ALIASES=@ALIASES@ OPENCLAW_ENTRY=@OPENCLAW@/openclaw.mjs
 # thông báo iPhone: ios-push-relay.openclaw.ai → trạm chuyển tiếp cục bộ 127.0.0.2 (deploy/pushrelay.py). /etc/hosts riêng

@@ -1,0 +1,55 @@
+# Trang cài đặt nhắc chủ động (giờ yên lặng, số tin/ngày, bật/tắt loại nhắc, nơi nhận). Code thuần, không gọi LLM,
+# không gửi tin, không đọc MCP. Chỉ đọc/ghi data/notify/proactive-settings.json (+ đọc proactive.json để hiện trạng).
+# Nghe 127.0.0.1:8740, cần SETTINGS_WEB_PASSWORD; mở trên iPhone/máy tính qua `tailscale serve --https=8740 http://127.0.0.1:8740`.
+[Unit]
+Description=central-brain: trang cài đặt nhắc chủ động
+After=network-online.target
+Wants=network-online.target
+OnFailure=central-brain-notify@%n.service
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=@USER@
+Group=@GROUP@
+WorkingDirectory=@DIR@
+EnvironmentFile=@DIR@/.env
+Environment=CENTRAL_BRAIN_DIR=@DIR@
+# trang web chỉ đọc/ghi file cài đặt: không giữ token nào (chỉ cần SETTINGS_WEB_PASSWORD)
+UnsetEnvironment=BRAIN_GEMINI_KEY COMM_RADAR_MCP_TOKEN FINWEALTH_MCP_TOKEN FINWEALTH_VN_MCP_TOKEN WALLET_MCP_TOKEN PRIVATE_FINANCE_MCP_TOKEN HEALTH_MCP_TOKEN THP_MCP_TOKEN
+UnsetEnvironment=PHONE_INGEST_TOKEN PHONE_MCP_TOKEN COMM_RADAR_REMIND_TOKEN COMM_RADAR_HANDOFF_TOKEN COMM_RADAR_NAMES_TOKEN OPENCLAW_GATEWAY_TOKEN TELEGRAM_BOT_TOKEN GOOGLE_CALENDAR_ICS_URLS
+ExecStart=@DIR@/briefing/.venv/bin/python -I -m brain_briefing settings-serve
+Restart=on-failure
+RestartSec=15
+ProtectHome=tmpfs
+BindReadOnlyPaths=@DIR@/briefing
+BindPaths=@DIR@/data/notify
+ReadWritePaths=@DIR@/data/notify
+MemoryDenyWriteExecute=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RemoveIPC=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

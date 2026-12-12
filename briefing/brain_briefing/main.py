@@ -181,14 +181,24 @@ async def _cron_notify(settings: Settings) -> int:
     return 0
 
 
+def _proactive_env(settings: Settings) -> dict[str, str]:
+    from . import proactive
+    from .proactive import config
+
+    saved = config.load(config.path_of(settings.notify_dir))
+    return config.effective(os.environ, saved, [r.kind for r in proactive.RULES])
+
+
 async def _proactive(settings: Settings, dry_run: bool) -> int:
     from . import proactive
 
     servers, _ = sources.load(settings.sources)
     now = datetime.now(ZoneInfo(settings.timezone))
     try:
-        sent = await proactive.run(servers, settings, now, proactive.Policy.from_env(os.environ),
-                                   lambda text: _to_names(settings, text), dry_run=dry_run)
+        env = _proactive_env(settings)  # .env, đè bằng cài đặt lưu trên trang cài đặt (nếu có)
+        sent = await proactive.run(servers, settings, now, proactive.Policy.from_env(env),
+                                   lambda text: _to_names(settings, text), dry_run=dry_run,
+                                   rules=proactive.active_rules(env), env=env)
     except OSError as exc:
         log(f"proactive: không ghi được trạng thái: {exc}")
         return 1
@@ -231,6 +241,7 @@ def parser() -> argparse.ArgumentParser:
     nt = sub.add_parser("notify", help="đẩy cảnh báo hệ thống vào App OpenClaw")
     nt.add_argument("message", help="nội dung cảnh báo")
     sub.add_parser("phone-serve", help="nhận dữ liệu iPhone + MCP lịch/lời nhắc")
+    sub.add_parser("settings-serve", help="trang cài đặt nhắc chủ động (127.0.0.1:8740, cần SETTINGS_WEB_PASSWORD)")
     sub.add_parser("cron-notify", help="báo iPhone khi tác vụ định kỳ OpenClaw vừa gửi tin")
     pa = sub.add_parser("proactive", help="nhắc chủ động từ các dự án con (danh mục: --list)")
     pa.add_argument("--dry-run", action="store_true", help="in các mục tìm được, không gửi, không ghi trạng thái")
@@ -255,6 +266,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "phone-serve":
             from . import phone  # thư viện web/iCal chỉ nạp khi chạy dịch vụ này
             return phone.serve(settings)
+        if args.command == "settings-serve":
+            from . import settingsweb  # thư viện web chỉ nạp khi chạy dịch vụ này
+            return settingsweb.serve(settings)
         if args.command == "aliases-sync":
             return _aliases_sync(settings)
         if args.command == "digest":
@@ -265,7 +279,7 @@ def main(argv: list[str] | None = None) -> int:
             return anyio.run(_cron_notify, settings)
         if args.command == "proactive" and args.list:
             from . import proactive
-            print(proactive.describe())
+            print(proactive.describe(env=_proactive_env(settings)))
             return 0
         if args.command == "proactive":
             return anyio.run(_proactive, settings, args.dry_run)

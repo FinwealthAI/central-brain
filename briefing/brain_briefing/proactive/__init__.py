@@ -74,11 +74,12 @@ async def run(servers: dict[str, sources.Server], settings: Any, now: datetime, 
                                      "handoff_token": getattr(settings, "handoff_token", "")})
 
 
-def describe(rules: list[Rule] | None = None) -> str:
-    """Bảng danh mục loại nhắc (lệnh `brain-briefing proactive --list`)."""
+def describe(rules: list[Rule] | None = None, env: Any = None) -> str:
+    """Bảng danh mục loại nhắc (lệnh `brain-briefing proactive --list`). env: .env đã đè bằng trang cài đặt."""
     rules = RULES if rules is None else rules
-    on = {r.kind for r in active_rules()}
-    where = engine.routes(rules, os.environ)
+    env = os.environ if env is None else env
+    on = {r.kind for r in active_rules(env)}
+    where = engine.routes(rules, env)
     rows = [f"{'loại':<17} {'nguồn':<11} {'tiêu đề':<28} {'nơi nhận':<9} {'lịch xét':<47} điều kiện"]
     for r in rules:
         rows.append(f"{r.kind + ('' if r.kind in on else ' (tắt)'):<17} {r.source:<11} {r.title:<28} "

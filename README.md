@@ -78,6 +78,14 @@ Tin có gợi ý hay câu gõ sẵn (trùng lịch, việc giao trợ lý, bồi
 `PROACTIVE_ROUTES=deadline=chat`; `brain-briefing proactive --list` hiện nơi nhận từng loại.
 Mỗi điều kiện báo một lần (`data/notify/proactive.json`). Xem thử: `make dry-proactive`.
 
+**Trang cài đặt** (`brain-briefing settings-serve`, 127.0.0.1:8740): đổi giờ yên lặng (hoặc tắt), số tin gấp tối đa
+mỗi ngày, bật / tắt từng loại nhắc và nơi nhận (phiên chat hay Lời nhắc iPhone) trên web, không sửa .env. Lưu ở
+`data/notify/proactive-settings.json` và thắng các biến `PROACTIVE_*` trong .env; nút "Về mặc định" xoá file. Lượt nhắc
+kế tiếp (≤ 5 phút) dùng luôn. Bật: đặt `SETTINGS_WEB_PASSWORD` (≥ 16 ký tự, vd. `openssl rand -base64 24`) trong .env,
+chạy lại `sudo deploy/install-units.sh`, rồi `tailscale serve --bg --https=8740 http://127.0.0.1:8740` để mở trên iPhone
+qua Tailscale. Trang chỉ nghe 127.0.0.1, cần mật khẩu (sai 5 lần khoá 15 phút), không giữ token nào, không gửi tin; việc
+gửi tin thay bạn, trả tiền, giao dịch hay xoá vẫn luôn hỏi bạn dù cài gì.
+
 **Lịch, lời nhắc, sức khoẻ khi iPhone khoá** (`brain-briefing phone-serve`, 127.0.0.1:8720): Phím tắt iPhone đẩy dữ
 liệu lên lúc đang mở khoá ([hướng dẫn](docs/phim-tat-iphone.md)), cộng Google Calendar qua iCal bí mật. Agent chỉ đọc
 lịch + lời nhắc (`phone__get_agenda`); số sức khoẻ không qua LLM — code tự gửi vào App.

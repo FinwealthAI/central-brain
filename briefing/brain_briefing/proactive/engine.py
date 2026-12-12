@@ -237,6 +237,7 @@ async def run(servers: dict[str, sources.Server], settings: Any, now: datetime, 
 async def _run(path, servers, settings, now, policy, to_names, rules, connect, send, dry_run, options, extra) -> int:
     kinds, remind = extra
     state = State.load(path)
+    state.marks["_remind"] = "on" if remind is not None else "off"  # cho trang cài đặt biết Lời nhắc iPhone đã cấu hình chưa
     items = await collect(servers, now, state, rules, connect=connect, options=options)
     if dry_run:
         for it in items:
