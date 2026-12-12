@@ -27,12 +27,15 @@ const BHYT = /(?<![\p{L}\p{N}_])[A-Z]{2}\d{13}(?![\p{L}\p{N}_])/gu;
 
 const PLATE = /(?<![\p{L}\p{N}_])\d{2}\s?-?\s?[A-Z]{1,2}\d?\s?-?\s?\d{3}\.?\d{2}(?![\p{L}\p{N}_])/gu;
 
-// Khoá JSON (trong chuỗi kết quả tool, hoặc khoá đối tượng khi mapPayload truyền vào)
-export const DOB_KEY = /^(?:birth_?date|date_?of_?birth|dob|birthday|ngay_?sinh|nam_?sinh|sinh_?nhat)$/i;
-export const MED_KEY = /^(?:patient_?id|patient_?code|mrn|ma_?bn|ma_?benh_?nhan|ma_?ho_?so|so_?ho_?so|bhyt|so_?bhyt|ma_?the_?bhyt|insurance_?card)$/i;
-const JSON_DOB = /("(?:birth_?date|date_?of_?birth|dob|birthday|ngay_?sinh|nam_?sinh|sinh_?nhat)"\s*:\s*")([^"]*)(")/gi;
-const JSON_MED =
-  /("(?:patient_?id|patient_?code|mrn|ma_?bn|ma_?benh_?nhan|ma_?ho_?so|so_?ho_?so|bhyt|so_?bhyt|ma_?the_?bhyt|insurance_?card)"\s*:\s*")([^"]*)(")/gi;
+// Khoá JSON (trong chuỗi kết quả tool, kể cả JSON lồng trong chuỗi có \", hoặc khoá đối tượng khi mapPayload truyền vào).
+// Ngày sinh: mọi khoá có "birth" (birth, birthDate, insured_birth…), dob, ngay_sinh, nam_sinh, sinh_nhat.
+const DOB_KEY_SRC = "[A-Za-z_]*birth[A-Za-z_]*|dob|date_?of_?birth|ngay_?sinh|nam_?sinh|sinh_?nhat";
+const MED_KEY_SRC = "patient_?id|patient_?code|mrn|ma_?bn|ma_?benh_?nhan|ma_?ho_?so|so_?ho_?so|bhyt|so_?bhyt|ma_?the_?bhyt|insurance_?card";
+export const DOB_KEY = new RegExp(`^(?:${DOB_KEY_SRC})$`, "i");
+export const MED_KEY = new RegExp(`^(?:${MED_KEY_SRC})$`, "i");
+const jsonKey = (src) => new RegExp(`(\\\\?"(?:${src})\\\\?"\\s*:\\s*\\\\?")([^"\\\\]*)(\\\\?")`, "gi");
+const JSON_DOB = jsonKey(DOB_KEY_SRC);
+const JSON_MED = jsonKey(MED_KEY_SRC);
 
 export function luhn(numberText) {
   const d = numberText.replace(/\D/g, "");

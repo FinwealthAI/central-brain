@@ -13,6 +13,9 @@ const CASES = [
   ["thẻ BHYT DN4010123456789 và DN4010123456789", "thẻ BHYT [MÃ Y TẾ] và [MÃ Y TẾ]"],
   ['{"birth_date":"1985-03-12","patient_id":"P-0001","name":"x"}', '{"birth_date":"[NGÀY SINH]","patient_id":"[MÃ Y TẾ]","name":"x"}'],
   ["xe 51F-123.45 và 30A12345", "xe [BIỂN SỐ] và [BIỂN SỐ]"],
+  // kết quả tool của ví (token ghi, riêng tư tắt): insured_birth, birth; cả JSON lồng trong chuỗi
+  ['{"insured_birth":"1990-03-15","birth":"2025-08"}', '{"insured_birth":"[NGÀY SINH]","birth":"[NGÀY SINH]"}'],
+  ['{\\"insured_birth\\":\\"1990-03-15\\"}', '{\\"insured_birth\\":\\"[NGÀY SINH]\\"}'],
   // không đụng dữ liệu thị trường, ngày giao dịch, khối lượng
   ["HPG 1000 cp giá 25.5 ngày 11/12/2026, KL 18,097,909", "HPG 1000 cp giá 25.5 ngày 11/12/2026, KL 18,097,909"],
   ["VN-Index 1250.5 tăng 12.3 điểm, lệnh 2026-12-12", "VN-Index 1250.5 tăng 12.3 điểm, lệnh 2026-12-12"],
