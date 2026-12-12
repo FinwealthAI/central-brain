@@ -50,6 +50,12 @@ FORBIDDEN_ENV = set(KILL_SWITCHES) | {
 LOCAL_PROVIDERS = {"ollama", "lmstudio"}
 GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta"
 GEMINI_HOST = "generativelanguage.googleapis.com"
+# trạm che tên (masking-proxy): mọi lượt gọi model đi qua đây; Gemini chỉ ra Google từ trạm (egress riêng của trạm)
+PROXY_PORT = 8730
+PROXY_GEMINI_BASE = f"http://127.0.0.1:{PROXY_PORT}/gemini/v1beta"
+PROXY_LOCAL_PREFIX = f"http://127.0.0.1:{PROXY_PORT}/local/"
+PROXY_UNIT = "central-brain-maskproxy.service"
+DEFAULT_LOCAL_UPSTREAMS = "lmstudio=http://127.0.0.1:1234"
 # khoá AI Studio: dạng cũ AIza… (39 ký tự) hoặc dạng mới AQ.… (Google cấp từ 2026, cùng điều khoản theo project)
 GEMINI_KEY = re.compile(r"AIza[0-9A-Za-z_-]{35}|AQ\.[0-9A-Za-z_-]{40,80}")
 ALIAS_PLUGIN = "alias-guard"
@@ -140,6 +146,11 @@ def load_env(rep: Report) -> dict[str, str]:
             rep.skip("THP đã cấu hình nhưng TRADE_DIRECTIVE_INVESTOR trống: nhắc 08:00 \"chưa gửi bản tin sáng\" đang tắt")
         if not env.get("PROACTIVE_CASH_CHATS", "").strip():
             rep.skip("THP đã cấu hình nhưng PROACTIVE_CASH_CHATS trống: nhắc 12:00 \"rút tiền cổ tức\" đang tắt")
+    ups = env.get("MASK_PROXY_LOCAL_UPSTREAMS", "").strip() or DEFAULT_LOCAL_UPSTREAMS
+    bad_up = [u for u in ups.replace(",", " ").split() if "=" not in u or not is_private_url(u.split("=", 1)[1])]
+    rep.check(not bad_up, f"trạm che tên: model trên máy ở máy/mạng riêng ({ups})",
+              f"MASK_PROXY_LOCAL_UPSTREAMS có địa chỉ không phải máy/mạng riêng: {', '.join(bad_up)} "
+              "(trạm sẽ che như đám mây, và egress chặn)")
     gemini = env.get("BRAIN_GEMINI_KEY", "")
     if gemini:
         rep.check(bool(GEMINI_KEY.fullmatch(gemini)), "BRAIN_GEMINI_KEY đúng dạng khoá Gemini API",
@@ -280,8 +291,8 @@ def _model_refs(value: Any) -> list[str]:
 
 
 def check_models(rep: Report, cfg: dict) -> None:
-    """Một provider CỤC BỘ (ở máy/mạng riêng) + tuỳ chọn Gemini API. Có Gemini thì BẮT BUỘC alias-guard bật đủ quyền,
-    và mọi đường gửi model không đi qua hook (tác vụ phụ) phải ở cục bộ."""
+    """Một provider CỤC BỘ + tuỳ chọn Gemini API, cả hai đi qua trạm che tên (masking-proxy). Có Gemini thì BẮT BUỘC
+    alias-guard bật đủ quyền. Tác vụ phụ (không qua hook alias-guard) được dùng Gemini vì trạm che mọi yêu cầu."""
     providers = get(cfg, "models.providers")
     if not isinstance(providers, dict):
         rep.bad("models.providers thiếu")
@@ -294,13 +305,15 @@ def check_models(rep: Report, cfg: dict) -> None:
               f"provider không hợp lệ: cục bộ={local}, khác={extra} (chỉ ollama|lmstudio + google/google-api)")
     for name in local:
         purl = get(providers[name], "baseUrl")
-        rep.check(isinstance(purl, str) and is_private_url(purl), f"{name} ở máy/mạng riêng",
-                  f"{name}.baseUrl không phải máy/mạng riêng: {purl}")
+        rep.check(isinstance(purl, str) and (purl == PROXY_LOCAL_PREFIX + name or purl.startswith(f"{PROXY_LOCAL_PREFIX}{name}/")),
+                  f"{name} đi qua trạm che tên (cho qua nguyên văn khi đích là máy/mạng nhà)",
+                  f"models.providers.{name}.baseUrl phải là {PROXY_LOCAL_PREFIX}{name}/… (địa chỉ thật đặt ở "
+                  f"MASK_PROXY_LOCAL_UPSTREAMS trong .env), đang: {purl}")
     gemini = bool(gemini_providers)
     for gname in gemini_providers:
         g = providers[gname]
-        rep.check(get(g, "baseUrl") == GEMINI_BASE, f"Gemini ({gname}): đúng địa chỉ API chính thức",
-                  f"models.providers.{gname}.baseUrl phải là {GEMINI_BASE}")
+        rep.check(get(g, "baseUrl") == PROXY_GEMINI_BASE, f"Gemini ({gname}): đi qua trạm che tên",
+                  f"models.providers.{gname}.baseUrl phải là {PROXY_GEMINI_BASE} (trạm che tên → {GEMINI_BASE})")
         rep.check(get(g, "apiKey") == "${BRAIN_GEMINI_KEY}", f"Gemini ({gname}): khoá lấy từ .env (BRAIN_GEMINI_KEY)",
                   f'models.providers.{gname}.apiKey phải là "${{BRAIN_GEMINI_KEY}}"')
     allowed_prefix = tuple(f"{n}/" for n in local) + tuple(f"{gname}/" for gname in gemini_providers)
@@ -314,11 +327,13 @@ def check_models(rep: Report, cfg: dict) -> None:
     fallbacks = get(cfg, "agents.defaults.model.fallbacks")
     rep.check(isinstance(fallbacks, list) and all(isinstance(f, str) and ok_ref(f, local_only=True) for f in fallbacks),
               "model dự phòng chỉ là model cục bộ", f"agents.defaults.model.fallbacks phải là model cục bộ: {fallbacks}")
-    # tác vụ phụ (tiêu đề, tường thuật, tóm tắt hoạt động) KHÔNG qua before_model_request → bắt buộc cục bộ
+    # tác vụ phụ (tiêu đề, tường thuật, tóm tắt hoạt động) KHÔNG qua before_model_request, nhưng vẫn qua trạm che tên
+    # (provider Gemini bắt buộc trỏ vào trạm, ở trên) → được dùng Gemini. Phải khai rõ (trống = lặng lẽ dùng model chính).
     utility = _model_refs(get(cfg, "agents.defaults.utilityModel"))
-    rep.check(bool(utility) and all(ok_ref(r, local_only=True) for r in utility),
-              "utilityModel cục bộ (tác vụ phụ không qua alias-guard)",
-              f"agents.defaults.utilityModel phải là model cục bộ (đang: {utility or 'trống → dùng model chính'})")
+    rep.check(bool(utility) and all(ok_ref(r) for r in utility),
+              "utilityModel khai rõ" + (" (cục bộ)" if utility and all(ok_ref(r, local_only=True) for r in utility)
+                                        else " (Gemini qua trạm che tên)"),
+              f"agents.defaults.utilityModel phải khai rõ, thuộc provider đã khai (đang: {utility or 'trống → dùng model chính'})")
     compaction = get(cfg, "agents.defaults.compaction.model")
     if compaction is not MISSING:
         rep.check(isinstance(compaction, str) and ok_ref(compaction), "model nén hội thoại thuộc provider đã khai",
@@ -626,6 +641,50 @@ def check_pushrelay(rep: Report, envs: dict[str, str], binds: str) -> None:
               f"trạm chuyển tiếp: sandbox/mạng sai {wide or ''} — cài lại unit")
 
 
+def _allowed_nets(path: Path) -> list:
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    return [ipaddress.ip_network(tok) for ln in text.splitlines() if ln.startswith("IPAddressAllow=")
+            for tok in ln.split("=", 1)[1].split() if tok != "localhost"]
+
+
+def check_maskproxy(rep: Report, env: dict[str, str]) -> None:
+    """Trạm che tên: đang chạy, sandbox, chỉ nghe loopback; là dịch vụ DUY NHẤT được ra Gemini."""
+    p = systemd_props(PROXY_UNIT, ["ActiveState", "User", "NoNewPrivileges", "ProtectSystem", "ProtectHome",
+                                   "CapabilityBoundingSet", "Environment", "MainPID", "IPAddressDeny"])
+    rep.check(p.get("ActiveState") == "active", "trạm che tên đang chạy (mọi lượt gọi AI đi qua đây)",
+              f"trạm che tên: {p.get('ActiveState')} — Gemini và LM Studio đều không gọi được")
+    rep.check(p.get("User") not in ("", "root"), f"trạm che tên chạy bằng tài khoản thường ({p.get('User')})",
+              "trạm che tên chạy bằng root")
+    rep.check(p.get("NoNewPrivileges") == "yes" and p.get("ProtectSystem") == "strict"
+              and p.get("ProtectHome") == "tmpfs" and p.get("CapabilityBoundingSet", "x") == "",
+              "trạm che tên: sandbox systemd đủ", "trạm che tên: sandbox systemd thiếu — cài lại unit")
+    deny = p.get("IPAddressDeny", "")
+    rep.check("0.0.0.0/0" in deny and "::/0" in deny, "trạm che tên: chặn mọi IP ngoài danh sách cho phép",
+              "trạm che tên: thiếu IPAddressDeny=any")
+    envs = dict(kv.split("=", 1) for kv in p.get("Environment", "").split() if "=" in kv)
+    aliases = envs.get("CENTRAL_BRAIN_ALIASES", "")
+    rep.check(bool(aliases) and Path(aliases).is_file(), "trạm che tên: có bảng bí danh",
+              f"trạm che tên: CENTRAL_BRAIN_ALIASES thiếu/không có file ({aliases or 'chưa đặt'}) — Gemini sẽ bị chặn")
+    rep.check("CENTRAL_BRAIN_PAYLOAD_AUDIT" not in envs, "trạm che tên: không bật ghi payload kiểm tra",
+              "trạm che tên đang ghi payload kiểm tra — xong kiểm tra thì gỡ drop-in")
+    pid = p.get("MainPID", "0")
+    listen = subprocess.run(["ss", "-H", "-ltnup"], capture_output=True, text=True, check=False).stdout
+    mine = [ln.split()[4] for ln in listen.splitlines() if pid not in ("", "0") and f"pid={pid}," in ln]
+    rep.check(bool(mine) and all(m.rsplit(":", 1)[0].strip("[]") in ("127.0.0.1", "::1") for m in mine),
+              f"trạm che tên chỉ nghe trên máy ({', '.join(mine) or '?'})",
+              f"trạm che tên nghe ngoài loopback hoặc không thấy socket: {mine}")
+    if env.get("BRAIN_GEMINI_KEY"):
+        nets = _allowed_nets(Path(f"/etc/systemd/system/{PROXY_UNIT}.d/20-egress-gemini.conf"))
+        try:
+            ips = {info[4][0].split("%")[0] for info in socket.getaddrinfo(GEMINI_HOST, 443, proto=socket.IPPROTO_TCP)}
+        except OSError:
+            rep.skip(f"không phân giải được {GEMINI_HOST}")
+            return
+        stale = sorted(ip for ip in ips if not any(ipaddress.ip_address(ip) in n for n in nets))
+        rep.check(bool(nets) and not stale, f"trạm che tên được ra {GEMINI_HOST}",
+                  f"trạm che tên chưa được ra {GEMINI_HOST} ({stale or 'thiếu drop-in'}) — chạy lại sudo deploy/install-units.sh")
+
+
 def check_runtime(rep: Report, env: dict[str, str]) -> None:
     if not Path("/etc/systemd/system/central-brain-gateway.service").exists():
         rep.skip("chưa cài unit systemd (sudo deploy/install-units.sh) — bỏ qua kiểm tra lúc chạy")
@@ -684,8 +743,9 @@ def check_runtime(rep: Report, env: dict[str, str]) -> None:
         nets = [ipaddress.ip_network(tok) for ln in text.splitlines() if ln.startswith("IPAddressAllow=")
                 for tok in ln.split("=", 1)[1].split() if tok != "localhost"]
         hosts = [h.strip() for h in (env.get("EGRESS_HOSTS") or "finwealth.vn").split(",") if h.strip()]
-        if env.get("BRAIN_GEMINI_KEY"):
-            hosts.append(GEMINI_HOST)
+        # Gemini chỉ mở cho trạm che tên (drop-in riêng), không cho gateway/bản tin
+        rep.check("# Gemini API" not in text, "gateway và các dịch vụ khác KHÔNG tự ra Gemini (chỉ trạm che tên)",
+                  "drop-in egress chung còn mở dải IP Google — chạy lại sudo deploy/install-units.sh")
         for host in hosts:
             try:
                 ips = {info[4][0].split("%")[0] for info in socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP)}
@@ -699,8 +759,9 @@ def check_runtime(rep: Report, env: dict[str, str]) -> None:
         rep.bad("thiếu drop-in egress — chạy lại sudo deploy/install-units.sh")
 
     check_pushrelay(rep, envs, binds)
+    check_maskproxy(rep, env)
 
-    units = ["central-brain-guard.path", "central-brain-guard.timer", "central-brain-digest.timer",
+    units = [PROXY_UNIT, "central-brain-guard.path", "central-brain-guard.timer", "central-brain-digest.timer",
              "central-brain-pushrelay.socket", "central-brain-cronwatch.timer", "central-brain-proactive.timer",
              "central-brain-aliases.timer"]
     if env.get("BACKUP_DIR"):

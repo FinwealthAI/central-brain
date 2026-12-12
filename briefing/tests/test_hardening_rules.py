@@ -109,9 +109,9 @@ def test_list_tools_reads_every_page():
 def _models_cfg(**over):
     cfg = {
         "models": {"providers": {
-            "google": {"baseUrl": hc.GEMINI_BASE, "apiKey": "${BRAIN_GEMINI_KEY}"},
-            "google-api": {"baseUrl": hc.GEMINI_BASE, "apiKey": "${BRAIN_GEMINI_KEY}"},
-            "lmstudio": {"baseUrl": "http://127.0.0.1:1234/v1"},
+            "google": {"baseUrl": hc.PROXY_GEMINI_BASE, "apiKey": "${BRAIN_GEMINI_KEY}"},
+            "google-api": {"baseUrl": hc.PROXY_GEMINI_BASE, "apiKey": "${BRAIN_GEMINI_KEY}"},
+            "lmstudio": {"baseUrl": hc.PROXY_LOCAL_PREFIX + "lmstudio/v1"},
         }},
         "agents": {"defaults": {
             "systemAgent": {"agentId": "main"},
@@ -151,15 +151,19 @@ def test_models_gemini_with_alias_guard_ok():
 
 
 def test_models_local_only_ok():
-    cfg = _models_cfg(models__providers={"lmstudio": {"baseUrl": "http://127.0.0.1:1234/v1"}})
+    cfg = _models_cfg(models__providers={"lmstudio": {"baseUrl": hc.PROXY_LOCAL_PREFIX + "lmstudio/v1"}})
     cfg["agents"]["defaults"].update(model={"primary": "lmstudio/q", "fallbacks": []}, modelPolicy={"allow": ["lmstudio/*"]})
     cfg["agents"]["defaults"].pop("compaction")
     cfg["agents"].pop("entries")
     assert _models_failed(cfg) == 0
 
 
+def test_models_utility_gemini_ok_through_proxy():
+    """Tác vụ phụ không qua hook alias-guard nhưng vẫn qua trạm che tên (Gemini bắt buộc trỏ vào trạm)."""
+    assert _models_failed(_models_cfg(agents__defaults__utilityModel="google/gemini-3.8-flash")) == 0
+
+
 @pytest.mark.parametrize("over", [
-    {"agents__defaults__utilityModel": "google/gemini-3.8-flash"},          # tác vụ phụ không qua hook
     {"agents__defaults__utilityModel": None},                                # trống → dùng model chính (Gemini)
     {"agents__defaults__model": {"primary": "google/gemini-4-hydrogen", "fallbacks": ["google/gemini-3.8-flash"]}},
     {"agents__defaults__modelPolicy": {"allow": ["google/*", "lmstudio/*"]}},
@@ -167,7 +171,10 @@ def test_models_local_only_ok():
     {"plugins__entries__alias-guard": {"enabled": False}},                   # không còn thẻ duyệt hành động
     {"plugins__load": {"paths": ["/tmp/x"]}},
     {"models__providers__google": {"baseUrl": "https://proxy.example/v1beta", "apiKey": "${BRAIN_GEMINI_KEY}"}},
-    {"models__providers__google": {"baseUrl": hc.GEMINI_BASE, "apiKey": "AIzaLITERAL"}},
+    {"models__providers__google": {"baseUrl": hc.GEMINI_BASE, "apiKey": "${BRAIN_GEMINI_KEY}"}},  # bỏ qua trạm
+    {"models__providers__google": {"baseUrl": hc.PROXY_GEMINI_BASE, "apiKey": "AIzaLITERAL"}},
+    {"models__providers__lmstudio": {"baseUrl": "http://127.0.0.1:1234/v1"}},  # model trên máy bỏ qua trạm
+    {"models__providers__lmstudio": {"baseUrl": hc.PROXY_LOCAL_PREFIX + "ollama/v1"}},  # tuyến của provider khác
     {"models__providers__openai": {"baseUrl": "https://api.openai.com/v1"}},
     {"models__providers__lmstudio": {"baseUrl": "https://lmstudio.example.com/v1"}},
     {"plugins__entries__memory-core": {"hooks": {"allowConversationAccess": True}}},  # plugin khác đọc hội thoại

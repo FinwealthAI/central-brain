@@ -28,3 +28,13 @@ jobs:
         working-directory: plugins/alias-guard
       - run: node --test
         working-directory: plugins/alias-guard
+  masking-proxy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      # test dùng bảng bí danh dựng sẵn trong mã (không cần yaml); máy chủ AI giả nghe 127.0.0.1
+      - run: node --test
+        working-directory: masking-proxy

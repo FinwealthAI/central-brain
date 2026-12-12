@@ -13,6 +13,10 @@ Plugin **alias-guard** đứng giữa agent và thế giới:
 - Luôn hỏi dù sau này nới lỏng: việc **ra ngoài / không rút lại được** (gửi cho người khác, xoá, tiền — thẻ mức
   `critical`) và việc trong lượt mà agent **vừa đọc dữ liệu do người khác viết** (comm-radar, tin tức — thẻ ghi rõ lý do).
 
+**Trạm che tên** (`masking-proxy/`, dịch vụ `central-brain-maskproxy`, 127.0.0.1:8730) đứng trước MỌI lượt gọi AI,
+ngoài OpenClaw: Gemini được che tên rồi mới ra Google (kể cả tác vụ phụ không qua alias-guard), LM Studio cho qua nguyên
+văn khi địa chỉ thật là máy này/mạng nhà. Chỉ trạm được ra dải IP Google; gateway không tự gửi được.
+
 Không có `BRAIN_GEMINI_KEY` thì chạy hoàn toàn bằng LM Studio.
 
 | Nguồn | Địa chỉ | Dữ liệu |
@@ -126,6 +130,7 @@ An ninh: đọc [HARDENING.md](HARDENING.md) — mô hình đe doạ, guard ch�
 config/openclaw.json      cấu hình OpenClaw (JSON5, chỉ ${VAR}, quyền 600)
 briefing/                 brain-briefing: guard, báo cáo cuối ngày, check-tokens, dịch vụ phone (Python, có test)
 plugins/alias-guard/      plugin OpenClaw: bí danh quanh mọi yêu cầu model + chính sách tool/thẻ duyệt (node --test)
+masking-proxy/            trạm che tên trước mọi lượt gọi AI, dùng chung bộ che của alias-guard (node --test)
 skills/                   skill cho agent (bản tin theo yêu cầu) — ngoài workspace, agent không sửa được
 templates/                mẫu file nhân cách + MEMORY.md
 deploy/                   cài đặt, systemd, egress, sao lưu/khôi phục, hardening_check

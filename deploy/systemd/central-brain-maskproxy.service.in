@@ -1,0 +1,57 @@
+# Trạm che tên của central-brain (masking-proxy/server.mjs). Sinh bởi deploy/install-units.sh — sửa file .in rồi chạy
+# lại, không sửa tay. MỌI lượt gọi AI của gateway đi qua đây: Gemini được che tên rồi mới ra Google; LM Studio cho qua
+# nguyên văn khi địa chỉ IP thật là máy này/mạng nhà. Đây là dịch vụ DUY NHẤT được ra Google
+# (central-brain-maskproxy.service.d/20-egress-gemini.conf); mạng còn lại theo central-brain-.service.d/10-egress.conf.
+# KHÔNG đọc .env: khoá Gemini đi trong header của từng yêu cầu từ gateway, trạm không giữ.
+[Unit]
+Description=central-brain: trạm che tên trước mọi lượt gọi AI (Gemini che tên, model trên máy cho qua)
+Documentation=file://@DIR@/HARDENING.md
+After=network-online.target
+Wants=network-online.target
+Before=central-brain-gateway.service
+OnFailure=central-brain-notify@%n.service
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=@USER@
+Group=@GROUP@
+WorkingDirectory=@DIR@/masking-proxy
+Environment=NODE_ENV=production HOME=/nonexistent
+# bảng bí danh (thư mục gắn chỉ đọc bên dưới) + nơi tìm thư viện yaml của OpenClaw (cùng alias-guard)
+Environment=CENTRAL_BRAIN_ALIASES=@ALIASES@ OPENCLAW_ENTRY=@OPENCLAW@/openclaw.mjs
+Environment=MASK_PROXY_LISTEN=127.0.0.1:8730
+Environment="MASK_PROXY_LOCAL_UPSTREAMS=@LOCAL_UPSTREAMS@" "MASK_PROXY_TRUSTED_NETS=@TRUSTED_NETS@" IMAGE_MODE=@IMAGE_MODE@
+ExecStart=@NODE@ @DIR@/masking-proxy/server.mjs
+Restart=always
+RestartSec=2
+ProtectHome=tmpfs
+BindReadOnlyPaths=@DIR@/masking-proxy @DIR@/plugins @ALIASES_DIR@ @OPENCLAW@ @NODE_ROOT@
+IPAccounting=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RemoveIPC=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

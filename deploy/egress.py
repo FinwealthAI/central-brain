@@ -1,9 +1,13 @@
 """Sinh drop-in systemd giới hạn mạng cho MỌI unit central-brain-*.service (gateway, bản tin, guard, sao lưu).
 
-Chỉ cho phép: máy này (LM Studio/Ollama, comm-radar, MCP nội bộ), Tailscale, máy chủ DNS, Telegram Bot API, finwealth.vn,
-Gemini API khi có --gemini (+ EGRESS_EXTRA). Mọi địa chỉ khác bị kernel chặn (IPAddressDeny=any) — kể cả khi OpenClaw có lỗi/bị lừa gọi ra ngoài.
+Chỉ cho phép: máy này (LM Studio/Ollama, comm-radar, MCP nội bộ), Tailscale, máy chủ DNS, Telegram Bot API, finwealth.vn
+(+ EGRESS_EXTRA). Mọi địa chỉ khác bị kernel chặn (IPAddressDeny=any) — kể cả khi OpenClaw có lỗi/bị lừa gọi ra ngoài.
+
+Gemini API KHÔNG nằm trong drop-in chung: chỉ trạm che tên (central-brain-maskproxy) được ra Google, bằng drop-in riêng
+sinh bởi --gemini-dropin (IPAddressAllow cộng dồn với drop-in chung). Gateway muốn tới Gemini phải đi qua trạm.
 
   python3 -I deploy/egress.py [--hosts finwealth.vn] [--extra 192.168.1.20/32,...] > 10-egress.conf
+  python3 -I deploy/egress.py --gemini-dropin > central-brain-maskproxy.service.d/20-egress-gemini.conf
 
 Chạy lại khi IP finwealth đổi (`make hardening` sẽ báo) hoặc Telegram thêm dải mới.
 """
@@ -126,14 +130,30 @@ def render(telegram: list[Net] | None, source: str, hosts: dict[str, list[Net]],
     return "\n".join(lines) + "\n"
 
 
+def render_gemini_dropin(google: tuple[list[Net], str]) -> str:
+    return "\n".join([
+        "# Sinh bởi central-brain/deploy/egress.py lúc " + datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "# CHỈ cho trạm che tên: cộng thêm dải IP Google vào drop-in chung. Sửa bằng cách chạy lại deploy/install-units.sh.",
+        "[Service]",
+        f"# Gemini API ({google[1]})",
+        "IPAddressAllow=" + " ".join(map(str, google[0])),
+    ]) + "\n"
+
+
 def main(argv: list[str]) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     p.add_argument("--hosts", default="finwealth.vn", help="tên miền HTTPS được gọi, cách nhau dấu phẩy")
     p.add_argument("--extra", default="", help="dải IP thêm (CIDR), cách nhau dấu phẩy")
     p.add_argument("--offline", action="store_true", help="không tải danh sách Telegram/Google, dùng bản dự phòng")
-    p.add_argument("--gemini", action="store_true", help="cho phép Gemini API (dải IP Google)")
+    p.add_argument("--gemini", action="store_true",
+                   help="cho phép Gemini API (dải IP Google) trong drop-in chung — KHÔNG dùng: Gemini chỉ qua trạm che tên")
+    p.add_argument("--gemini-dropin", action="store_true",
+                   help="chỉ in drop-in riêng của trạm che tên: dải IP Google (cộng thêm vào drop-in chung)")
     p.add_argument("--telegram", action="store_true", help="cho phép Telegram Bot API (mặc định tắt — chỉ dùng App OpenClaw)")
     args = p.parse_args(argv)
+    if args.gemini_dropin:
+        sys.stdout.write(render_gemini_dropin(google_networks(args.offline)))
+        return 0
     hosts = [h.strip() for h in args.hosts.split(",") if h.strip()]
     try:
         extra = parse_networks(args.extra.replace(",", "\n").splitlines())

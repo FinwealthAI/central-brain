@@ -10,7 +10,7 @@ Kiểm tra toàn bộ bằng `make hardening` (deploy/hardening_check.py), thử
 
 | # | Mối đe doạ | Chặn bằng | Kiểm bằng |
 |---|---|---|---|
-| 1 | Dữ liệu rời máy qua API đám mây | Chỉ hai provider: LM Studio/Ollama ở máy/mạng riêng + Gemini API (khoá project TRẢ PHÍ, đúng `generativelanguage.googleapis.com`). Mọi yêu cầu tới model đi qua plugin **alias-guard** (mục 1b): tên thật → bí danh, bảng lỗi = KHÔNG gửi. Tác vụ phụ không qua hook (`utilityModel`) bắt buộc cục bộ; dự phòng chỉ cục bộ; `modelPolicy.allow` liệt kê từng model Gemini; không đăng nhập OAuth (AI Ultra = điều khoản miễn phí); tắt tìm bộ nhớ bằng embeddings ngoài; kernel chặn mọi IP ngoài danh sách (IPAddressDeny=any, Gemini = dải IP Google) | hardening_check, `make egress-test`, mục 1b |
+| 1 | Dữ liệu rời máy qua API đám mây | Chỉ hai provider: LM Studio/Ollama ở máy/mạng riêng + Gemini API (khoá project TRẢ PHÍ, đúng `generativelanguage.googleapis.com`). Mọi yêu cầu tới model đi qua plugin **alias-guard** (mục 1b) VÀ **trạm che tên** `masking-proxy` (mục 1c, ngoài OpenClaw): tên thật → bí danh, bảng lỗi = KHÔNG gửi. Tác vụ phụ không qua hook (`utilityModel`) vẫn qua trạm; dự phòng chỉ cục bộ; `modelPolicy.allow` liệt kê từng model Gemini; không đăng nhập OAuth (AI Ultra = điều khoản miễn phí); tắt tìm bộ nhớ bằng embeddings ngoài; kernel chặn mọi IP ngoài danh sách (IPAddressDeny=any; dải IP Google CHỈ mở cho trạm che tên) | hardening_check, `make egress-test`, mục 1b, 1c |
 | 2 | OpenClaw "gọi về nhà" | Tắt kiểm tra/tự cập nhật, telemetry, tải danh mục model, mDNS (cấu hình + biến môi trường trong unit); không ClawHub, không skill có sẵn | hardening_check (cấu hình + Environment của unit) |
 | 3 | Người lạ điều khiển trợ lý | Không kênh chat ngoài (`channels: {}`, `bindings: []`) — chỉ App OpenClaw qua gateway loopback + token + xác thực thiết bị; lệnh /bash /config /mcp /plugins /debug /restart tắt | hardening_check |
 | 4 | Prompt injection từ dữ liệu MCP (tin nhắn người khác, tin tức) | Không có đường ra: không exec, web, gửi tin cho người khác, tác tử con. Ghi/hành động: alias-guard `before_tool_call` (mục 2) — mọi hành động hiện **thẻ duyệt** trên App; lượt vừa đọc dữ liệu người khác thì thẻ ghi rõ lý do; trong cron không ai duyệt → chặn. Tool MCP agent thấy = `toolFilter.include` (danh sách trắng). AGENTS.md dặn coi dữ liệu là dữ liệu | `node --test` (policy.test.mjs), thử T6–T8, T15 |
@@ -38,7 +38,8 @@ Dữ liệu tới Gemini đã qua HAI lớp:
 Một agent (`main`), một model chính (`gemini-4-hydrogen`, suy luận `low`), dự phòng LM Studio. Đã bỏ (12/2026): chia
 tầng /nhanh /suyluan + model phân loại, agent `noibo` (/noibo — làm nén hội thoại hỏng, mất lịch sử), phiên ACP `agy`
 (chạy lệnh trên PC với approve-all, ngoài giới hạn mạng). Không bật `decisionModel`/`decisionAssistance` của OpenClaw:
-gửi ngữ cảnh không qua alias-guard (hardening_check chặn).
+gửi ngữ cảnh không qua alias-guard, và bộ quyết định Google của OpenClaw từ chối địa chỉ không phải Google nên cũng không
+đi qua trạm được (hardening_check chặn).
 
 Giới hạn cần biết:
 - Chỉ tên CÓ TRONG BẢNG (và SĐT/email/số giấy tờ/số tài khoản theo mẫu) được thay ở lớp 2. Tên lạ chủ tự gõ vào chat
@@ -51,8 +52,8 @@ Giới hạn cần biết:
   yêu cầu gửi Gemini và Gemini được dặn báo chủ là chưa đọc được ảnh, kèm biến cần đổi; `auto` dùng model trên máy khi
   đang chạy, không thì gửi lên Gemini (ảnh của lượt trước không theo lên). Chữ đi kèm ảnh vẫn được che, **chữ in trong
   ảnh thì không**.
-- Tác vụ phụ của OpenClaw (tiêu đề, tường thuật, tóm tắt hoạt động) KHÔNG qua hook → `utilityModel` phải cục bộ
-  (hardening_check bắt buộc).
+- Tác vụ phụ của OpenClaw (tiêu đề, tường thuật, tóm tắt hoạt động) KHÔNG qua hook alias-guard, nhưng qua trạm che tên
+  (mục 1c). Cấu hình mặc định vẫn để `utilityModel` cục bộ (riêng tư nhất); đổi sang Gemini thì trạm che.
 
 Kiểm tra dữ liệu thật sẽ gửi (nên làm sau mỗi lần sửa persona/bảng/nguồn MCP):
 `briefing/.venv/bin/python -I deploy/privacy_audit.py <payload.jsonl> [--words tên-khác.txt]` trên file do alias-guard
@@ -60,6 +61,27 @@ ghi khi đặt `CENTRAL_BRAIN_PAYLOAD_AUDIT` (chỉ dùng tạm; `make hardening
 tên tài khoản/tên máy, SĐT, email, số giấy tờ/tài khoản; `--words`: mỗi dòng một tên CHƯA có trong bảng (người thân,
 khách) để chắc nó không tới model. Cách ghi mà không đụng dịch vụ đang chạy: `openclaw agent --local --model
 lmstudio/…` với `OPENCLAW_STATE_DIR` tạm, cùng biến môi trường như unit gateway + `CENTRAL_BRAIN_PAYLOAD_AUDIT`.
+
+## 1c. Trạm che tên (masking-proxy)
+
+alias-guard là hook bên trong OpenClaw: đường nào OpenClaw không gọi hook (tác vụ phụ, tính năng mới sau khi nâng cấp)
+thì không được che. Trạm che tên (`masking-proxy/`, `central-brain-maskproxy.service`, 127.0.0.1:8730) đứng NGOÀI
+OpenClaw, trước mọi lượt gọi AI:
+
+- `config/openclaw.json`: Gemini `baseUrl` = `http://127.0.0.1:8730/gemini/v1beta`, LM Studio =
+  `http://127.0.0.1:8730/local/lmstudio/v1` (hardening_check bắt buộc cả hai).
+- Gemini: che bằng chính bộ che của alias-guard (cùng mã), rồi gửi `generativelanguage.googleapis.com`. Trả lời: bí
+  danh → tên trong phần chữ (tham số gọi tool giữ bí danh).
+- Model trên máy: cho qua nguyên văn, chỉ khi IP thật (không phải tên) là loopback/LAN/ULA; Tailscale không tính trừ
+  khi ghi trong `MASK_PROXY_TRUSTED_NETS`. Không đạt → che như đám mây.
+- Chặn khi không chắc (bảng lỗi, thân không phải JSON, tuyến lạ). Nhật ký mỗi lượt một dòng, không nội dung.
+- Mạng: dải IP Google nằm trong drop-in RIÊNG của trạm (`central-brain-maskproxy.service.d/20-egress-gemini.conf`),
+  không còn trong drop-in chung → gateway bị kernel chặn nếu cố gọi thẳng Google (`make egress-test` thử).
+- Hai lớp chồng nhau là cố ý: alias-guard che từ trong (biết lượt nào có file, ảnh, tool), trạm che từ ngoài (không
+  phụ thuộc OpenClaw gọi hook). Che hai lần không đổi kết quả.
+- Trạm dừng → cả Gemini lẫn LM Studio đều không gọi được (an toàn, không lọt). `Restart=always`, `make hardening` báo.
+- Tính năng của OpenClaw tự gọi Google ngoài đường chat (đọc tệp đa phương tiện, tạo ảnh, bộ quyết định) từ chối địa
+  chỉ không phải Google → sẽ báo lỗi thay vì gửi chưa che. central-brain hiện không dùng các tính năng này.
 
 ## 2. Agent làm được gì (sau khi lọc)
 
@@ -126,8 +148,9 @@ Sao lưu giữ khoá của guard khi chép `workspace/`, `workspace.git/`, `guar
 
 `deploy/egress.py` sinh `/etc/systemd/system/central-brain-.service.d/10-egress.conf`, áp cho mọi unit
 `central-brain-*`: `IPAddressDeny=any` rồi chỉ cho phép localhost (LM Studio, comm-radar, MCP nội bộ), Tailscale
-(100.64.0.0/10, fd7a:115c:a1e0::/48), DNS trong `/etc/resolv.conf`, dải IP Google (Gemini), IP hiện tại của finwealth.vn,
-và `EGRESS_EXTRA` (Telegram chỉ khi `egress.py --telegram` — mặc định tắt).
+(100.64.0.0/10, fd7a:115c:a1e0::/48), DNS trong `/etc/resolv.conf`, IP hiện tại của finwealth.vn, và `EGRESS_EXTRA`
+(Telegram chỉ khi `egress.py --telegram` — mặc định tắt). Dải IP Google (Gemini) chỉ mở cho trạm che tên, bằng drop-in
+riêng `central-brain-maskproxy.service.d/20-egress-gemini.conf` (`egress.py --gemini-dropin`, mục 1c).
 IP finwealth đổi → `make hardening` báo → chạy lại `sudo deploy/install-units.sh`.
 `systemctl status central-brain-gateway` hiện số byte vào/ra (IPAccounting).
 

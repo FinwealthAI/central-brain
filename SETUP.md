@@ -55,6 +55,8 @@ Mỗi dòng trong `.env.example` có chú thích ngay phía trên. Chú thích l
 | `THP_*` | hệ riêng của người dùng gốc, không có thì để nguyên giữ chỗ | |
 | `TRADE_DIRECTIVE_*`, `PROACTIVE_CASH_CHATS` | để trống nếu không dùng | |
 | `BRIEFING_LLM_*`, `BRIEFING_MODEL` | địa chỉ LM Studio hoặc Ollama trên máy | |
+| `MASK_PROXY_LOCAL_UPSTREAMS` | để trống nếu LM Studio ở `127.0.0.1:1234`; khác thì `lmstudio=http://<máy>:<cổng>` | trạm che tên, xem `masking-proxy/README.md` |
+| `MASK_PROXY_TRUSTED_NETS` | để trống; chỉ điền khi LM Studio ở máy khác trong nhà qua Tailscale (`100.x.y.z/32`) | |
 | `BACKUP_DIR`, `BACKUP_AGE_RECIPIENT` | thư mục sao lưu và khoá công khai `age1…` | `age-keygen` |
 
 Nguồn nào chưa có thì giữ URL giữ chỗ `http://127.0.0.1:9/mcp` và để trống token. URL không được để trống (OpenClaw
@@ -114,6 +116,8 @@ Trước khi bật Gemini, kiểm payload gửi model theo HARDENING.md mục 1b
 ```bash
 make tokens                                          # mỗi nguồn đã cấu hình: ✓
 systemctl status central-brain-gateway               # active (running)
+systemctl status central-brain-maskproxy             # trạm che tên: active (running)
+journalctl -u central-brain-maskproxy -n 5           # mỗi lượt gọi AI một dòng: cloud-masked / local-pass
 systemctl list-timers 'central-brain-*'              # có aliases, digest, proactive, backup
 ls -l data/aliases/aliases.yaml                      # bảng bí danh đã chép về từ comm-radar
 make hardening                                       # không còn ✗

@@ -16,6 +16,7 @@ NODE ?= node
 test:
 	cd briefing && .venv/bin/python -m pytest -q
 	cd plugins/alias-guard && $(NODE) --test
+	cd masking-proxy && $(NODE) --test
 
 lint:
 	$(PY) -m pyflakes briefing/brain_briefing briefing/tests deploy/hardening_check.py deploy/egress.py deploy/stage_data.py deploy/privacy_audit.py deploy/pushrelay.py
