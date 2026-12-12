@@ -37,6 +37,11 @@ test("toAliases: cùng kết quả với comm-radar", () => {
   for (const [raw, expected] of CASES) assert.equal(A.toAliases(raw), expected, raw);
 });
 
+test("bảng rỗng (chưa ai đặt bí danh): tên đi nguyên văn, SĐT/email/STK vẫn che", () => {
+  const empty = new Aliaser(parseTable({ entries: [] }));
+  assert.equal(empty.toAliases("anh Hùng gọi 0901234567, stk 0071 0001 2345"), "anh Hùng gọi [SĐT], stk [STK]");
+});
+
 test("toNames: bí danh → tên hiển thị, đúng hoa thường, không đụng chữ thường", () => {
   const a = new Aliaser(parseTable({ entries: [{ alias: "KH-A", names: ["Anh Hùng"] }, { alias: "Boss", names: ["Tài"], display: "anh" }] }));
   assert.equal(a.toNames("KH-A nhờ Boss gửi báo cáo; boss khác"), "Anh Hùng nhờ anh gửi báo cáo; boss khác");
